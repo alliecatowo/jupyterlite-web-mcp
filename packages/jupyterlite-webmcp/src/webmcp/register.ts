@@ -47,31 +47,38 @@ export class WebMCPRegistry {
   }
 
   /**
-   * Register every tool. Safe to call once; subsequent calls are ignored so a
-   * hot-reloaded plugin cannot register duplicates.
+   * Register every tool. A tool that fails does not stop later ones; failures
+   * are exposed in `state.failedTools`. Calling again retries only the tools
+   * that are not yet registered, so it never creates duplicates.
    */
   async register(tools: IToolDefinition[]): Promise<void> {
-    if (this._registered) {
-      return;
-    }
-    this._registered = true;
+    // Serialize calls so a retry cannot race an in-progress registration.
+    const run = this._pending.then(() => this._register(tools));
+    this._pending = run.catch(() => undefined);
+    return run;
+  }
 
+  private async _register(tools: IToolDefinition[]): Promise<void> {
     if (!WebMCPRegistry.isAvailable()) {
       this._update({
         available: false,
         toolCount: 0,
         toolNames: [],
-        recent: []
+        recent: this._state.recent
       });
       return;
     }
 
     const modelContext = document.modelContext!;
-    const registered: string[] = [];
-    let registrationError: string | undefined;
+    const registered = this._registeredNames;
+    const failures: { name: string; error: string }[] = [];
 
     for (let i = 0; i < tools.length; i++) {
       const tool = tools[i];
+      // Already registered by an earlier call: never register twice.
+      if (registered.includes(tool.name)) {
+        continue;
+      }
       try {
         await modelContext.registerTool({
           name: tool.name,
@@ -83,18 +90,23 @@ export class WebMCPRegistry {
         });
         registered.push(tool.name);
       } catch (error) {
-        registrationError =
-          error instanceof Error ? error.message : String(error);
-        break;
+        // One bad tool must not drop the ones after it.
+        failures.push({
+          name: tool.name,
+          error: error instanceof Error ? error.message : String(error)
+        });
       }
     }
 
     this._update({
       available: true,
       toolCount: registered.length,
-      toolNames: registered,
-      recent: [],
-      registrationError
+      toolNames: registered.slice(),
+      recent: this._state.recent,
+      registrationError: failures.length
+        ? failures.map(f => `${f.name}: ${f.error}`).join('; ')
+        : undefined,
+      failedTools: failures.length ? failures : undefined
     });
   }
 
@@ -224,7 +236,8 @@ export class WebMCPRegistry {
     this._changed.emit();
   }
 
-  private _registered = false;
+  private _pending: Promise<void> = Promise.resolve();
+  private _registeredNames: string[] = [];
   private _state: IWebMCPState = {
     available: false,
     toolCount: 0,

@@ -246,9 +246,16 @@ const webmcpPlugin: JupyterFrontEndPlugin<void> = {
       });
     }
 
-    void app.started.then(() =>
-      registry.register(buildTools(env, review, outputSelection ?? undefined, propose ?? undefined))
-    );
+    void app.started.then(async () => {
+      const tools = buildTools(env, review, outputSelection ?? undefined, propose ?? undefined);
+      await registry.register(tools);
+      // Bounded retry of only the tools that failed (register() never
+      // duplicates ones that already succeeded).
+      for (let attempt = 1; attempt <= 3 && registry.state.failedTools?.length; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+        await registry.register(tools);
+      }
+    });
   }
 };
 

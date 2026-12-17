@@ -105,6 +105,18 @@ export function describeInFlight(
  */
 export function summarize(state: IWebMCPState, live: string | null): { text: string; title: string } {
   if (state.registrationError) {
+    const failed = state.failedTools?.length;
+    if (failed && state.toolCount > 0) {
+      return {
+        text: 'WebMCP partial',
+        title:
+          state.toolCount +
+          ' tools registered, ' +
+          failed +
+          ' failed: ' +
+          state.registrationError
+      };
+    }
     return {
       text: 'WebMCP error',
       title: 'WebMCP tool registration failed: ' + state.registrationError
