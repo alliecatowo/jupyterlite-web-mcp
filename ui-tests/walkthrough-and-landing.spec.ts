@@ -154,6 +154,56 @@ test.describe('landing page and browser-only walkthrough', () => {
     expect(await getCellSource(page, 'conversion-rate')).toContain('converted / visitors');
   });
 
+  test('a failed Python download offers a safe keyboard recovery without reporting success', async ({
+    page, context
+  }) => {
+    test.setTimeout(300_000);
+    await page.setViewportSize({ width: 320, height: 480 });
+    const moduleURL = '**/pyodide.mjs';
+    let interrupted = false;
+    await context.route(moduleURL, route => {
+      interrupted = true;
+      return route.abort('internetdisconnected');
+    });
+    await page.goto('/');
+    await page.locator('#hero-launch-walkthrough').press('Enter');
+    await waitForAppReady(page);
+    const guide = page.locator('.jp-webmcp-ribbon-inner');
+    const primary = guide.locator('.jp-webmcp-btn-primary');
+    await primary.press('Enter');
+    await page.locator('.jp-webmcp-proposal-example').getByRole('button', {
+      name: 'Accept', exact: true
+    }).press('Enter');
+    await expect(primary).toHaveText('Run sample');
+    await primary.press('Enter');
+    await expect(guide).toContainText('Still waiting for Python');
+    expect(interrupted).toBe(true);
+    await expect(guide).toContainText('save all work and reload');
+    await expect(guide.locator('.jp-webmcp-ribbon-text')).toBeInViewport({ ratio: 1 });
+    await expect(primary).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(primary).toBeDisabled();
+    await expect(guide).toHaveAttribute('data-phase', 'running');
+    await expect(guide.locator('.jp-webmcp-ribbon-output')).toHaveCount(0);
+
+    await context.unroute(moduleURL);
+    await page.evaluate(() => (window as any).jupyterapp.commands.execute('docmanager:save'));
+    const accepted = await getCellSource(page, 'conversion-rate');
+    expect(accepted).toContain('converted / eligible_sessions');
+    await page.reload();
+    await waitForAppReady(page);
+    await expect(primary).toHaveText('Run sample');
+    expect(await getCellSource(page, 'conversion-rate')).toBe(accepted);
+    await primary.press('Enter');
+    await expect(guide.locator('.jp-webmcp-ribbon-output')).toContainText('2.9%', {
+      timeout: 240_000
+    });
+    await expect(guide).not.toContainText('Still waiting');
+    await expect(primary).toBeFocused();
+    await expect(primary).toHaveText('Run again');
+  });
+
+
   test('keyboard users can reopen the guide, run and recover saved results', async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: 320, height: 480 });
