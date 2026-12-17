@@ -220,11 +220,20 @@ export class ProposalMarkers implements IDisposable {
     const acceptButton = document.createElement('button');
     acceptButton.className = 'jp-webmcp-btn jp-webmcp-proposal-accept';
     acceptButton.textContent = 'Accept';
+    const errorLine = document.createElement('div');
+    errorLine.className = 'jp-webmcp-proposal-error';
+    errorLine.setAttribute('role', 'alert');
+    const showError = (verb: string, err: unknown): void => {
+      console.warn('[jupyterlite-webmcp]', err);
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      errorLine.textContent = `Could not ${verb} this change${detail}. Try again.`;
+    };
     acceptButton.onclick = () => {
+      errorLine.textContent = '';
       try {
         this._store.accept(proposal.id);
       } catch (err) {
-        console.warn('[jupyterlite-webmcp]', err);
+        showError('accept', err);
       }
     };
     actions.appendChild(acceptButton);
@@ -242,16 +251,18 @@ export class ProposalMarkers implements IDisposable {
     denyButton.className = 'jp-webmcp-btn jp-webmcp-proposal-deny';
     denyButton.textContent = 'Deny';
     denyButton.onclick = () => {
+      errorLine.textContent = '';
       try {
         const reason = truncateUtf8(reasonInput.value.trim(), MAX_DENY_REASON_BYTES);
         this._store.deny(proposal.id, reason.length > 0 ? reason : undefined);
       } catch (err) {
-        console.warn('[jupyterlite-webmcp]', err);
+        showError('deny', err);
       }
     };
     actions.appendChild(denyButton);
 
     banner.appendChild(actions);
+    banner.appendChild(errorLine);
   }
 
   private _isDisposed = false;

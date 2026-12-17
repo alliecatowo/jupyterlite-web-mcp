@@ -25,8 +25,9 @@ class FakeElement {
   onclick: (() => void) | null = null;
   children: FakeElement[] = [];
   parentElement: FakeElement | null = null;
-  setAttribute(): void {
-    // Attributes are not inspected by these tests.
+  attributes: Record<string, string> = {};
+  setAttribute(name: string, value: string): void {
+    this.attributes[name] = value;
   }
   appendChild(child: FakeElement): FakeElement {
     child.remove();
@@ -210,6 +211,45 @@ describe('ProposalMarkers', () => {
     expect(bannerIn(newWidget)).toBeNull();
     markers.dispose();
   });
+
+  it.each([
+    ['accept', 'jp-webmcp-proposal-accept'],
+    ['deny', 'jp-webmcp-proposal-deny']
+  ] as const)(
+    'shows an alert when %s throws, keeps retry possible, then clears',
+    async (verb, cls) => {
+      const { store, view, markers } = await setup();
+      const { proposal, decision } = store.propose(
+        { notebookPath: 'nb.ipynb', cellId: 'c2' },
+        params()
+      );
+      const warn = jest
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+      const spy = jest.spyOn(store, verb).mockImplementationOnce(() => {
+        throw new Error('boom');
+      });
+      const banner = bannerIn(view.widgetFor('c2'))!;
+      const alertEl = banner.querySelector('jp-webmcp-proposal-error')!;
+      expect(alertEl.attributes.role).toBe('alert');
+
+      button(banner, cls).click();
+      expect(alertEl.textContent).toContain(`Could not ${verb} this change`);
+      expect(alertEl.textContent).toContain('boom');
+      expect(proposal.status).toBe('pending');
+      expect(bannerIn(view.widgetFor('c2'))).toBe(banner);
+
+      // Retry goes through and the successful path is unchanged.
+      button(banner, cls).click();
+      expect(alertEl.textContent).toBe('');
+      expect(spy).toHaveBeenCalledTimes(2);
+      await expect(decision).resolves.toMatchObject({
+        status: verb === 'accept' ? 'accepted' : 'denied'
+      });
+      warn.mockRestore();
+      markers.dispose();
+    }
+  );
 
   it('keeps a half-typed deny reason across unrelated store changes and across a move', async () => {
     const { store, view, markers } = await setup();
