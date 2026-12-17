@@ -6,10 +6,9 @@ your own JupyterLab or JupyterLite.
 ## Try the hosted demo
 
 <ol class="steps">
-<li>Open the <a href="https://jupyterlite-web-mcp.vercel.app/lab/index.html">live demo</a> in ChatGPT's in-app browser, or in Google Chrome with WebMCP enabled.</li>
-<li>Wait for the status bar (bottom right) to read <code>WebMCP ready</code>. If it says <code>WebMCP unavailable</code>, this browser doesn't expose <code>document.modelContext</code>: the notebook still works, but there are no agent tools.</li>
-<li>Double-click <code>customer-analysis.ipynb</code> in the file browser and wait for the kernel to go idle.</li>
-<li>Give your agent the prompt below and watch the notebook.</li>
+<li>Open the <a href="https://jupyterlite-web-mcp.vercel.app/">live demo</a> in any modern browser. The landing page checks whether your browser exposes <code>document.modelContext</code> and links straight into <code>customer-analysis.ipynb</code>.</li>
+<li><strong>No WebMCP agent in your browser yet?</strong> Open the <strong>Agent</strong> panel in the right sidebar (opened automatically from the landing walkthrough CTA) and click <strong>Stage example proposal</strong>. It runs a real, deterministic edit through the exact same Propose/Deny diff review pipeline—inspect the diff, try denying with a reason, accept it, and run the cell on the browser-local Pyodide kernel. No account or API key required.</li>
+<li><strong>Using a WebMCP-capable browser</strong> (ChatGPT's in-app browser, or Chromium with <em>Experimental Web Platform features</em> enabled at <code>chrome://flags</code>): wait for the status bar (bottom right) to read <code>WebMCP ready</code>, open <code>customer-analysis.ipynb</code>, and give your agent the prompt below.</li>
 </ol>
 
 ```text
