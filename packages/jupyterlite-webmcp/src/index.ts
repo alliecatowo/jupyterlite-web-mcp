@@ -32,6 +32,7 @@ import {
 import { AskAboutCommandIDs, AskAboutOutputAffordance, registerAskAboutCommands } from './ui/askAbout';
 import { WebMcpPanel } from './ui/panel';
 import { WebMCPStatus } from './ui/status';
+import { activateRestoredMainWidget } from './jupyter/restored';
 import { WalkthroughRibbonHost } from './walkthrough/banner';
 import { WalkthroughController } from './walkthrough/controller';
 import { isWalkthroughRequested, SAMPLE_NOTEBOOK_PATH, WALKTHROUGH_QUERY_PARAM } from './walkthrough/spec';
@@ -307,7 +308,9 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
           if (isCompactViewport()) {
             panel.addClass('jp-webmcp-demo-open');
             shell.collapseLeft?.();
+            activateRestoredMainWidget(app.shell, tracker);
           } else if (routedSample) {
+            activateRestoredMainWidget(app.shell, tracker);
             // Before this point the Agent panel would offer Open sample
             // instead of Stage proposal, despite the pending URL activation.
             openPanel('activity');
@@ -325,11 +328,78 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
       onOpen();
     }
 
+    const hasVisibleMainWidget = (): boolean => {
+      for (const widget of app.shell.widgets('main')) {
+        if (widget && !widget.isDisposed && widget.isAttached && widget.isVisible) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const activateAfterRestore = (): void => {
+      if (app.shell.isDisposed || app.shell.currentWidget) {
+        return;
+      }
+      const activated = activateRestoredMainWidget(app.shell, tracker);
+      if (activated || app.shell.currentWidget || hasVisibleMainWidget()) {
+        return;
+      }
+      // If LayoutRestorer or ?path= attaches the first notebook after
+      // app.restored resolves, wait once and activate only while the shell
+      // has no current widget and focus is still unclaimed.
+      let finished = false;
+      const cleanup = (): void => {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        tracker.currentChanged.disconnect(onTracked);
+        app.shell.currentChanged?.disconnect(onShellCurrent);
+        app.shell.disposed.disconnect(cleanup);
+      };
+      const onShellCurrent = (): void => {
+        if (app.shell.currentWidget) {
+          cleanup();
+        }
+      };
+      const onTracked = (): void => {
+        if (finished || app.shell.isDisposed || app.shell.currentWidget) {
+          cleanup();
+          return;
+        }
+        const restored = tracker.currentWidget;
+        if (!restored || restored.isDisposed) {
+          return;
+        }
+        cleanup();
+        const tryActivate = (): void => {
+          if (app.shell.isDisposed || restored.isDisposed) {
+            return;
+          }
+          activateRestoredMainWidget(app.shell, tracker);
+        };
+        if (restored.isAttached && restored.isVisible) {
+          tryActivate();
+          return;
+        }
+        void restored.context.ready.then(tryActivate, () => undefined);
+      };
+      tracker.currentChanged.connect(onTracked);
+      app.shell.currentChanged?.connect(onShellCurrent);
+      app.shell.disposed.connect(cleanup);
+      onTracked();
+    };
+
     void app.restored.then(async () => {
+      if (app.shell.isDisposed) {
+        return;
+      }
       if (isCompactViewport()) {
         shell.collapseLeft?.();
       }
       if (!startedFromLanding) {
+        activateAfterRestore();
         return;
       }
       // Opening twice makes the late URL activation take keyboard focus
@@ -338,14 +408,17 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
         if (isCompactViewport()) {
           shell.collapseRight?.();
         }
+        activateAfterRestore();
         return;
       }
-      if (!tracker.currentWidget) {
+      if (!tracker.currentWidget && !initialPath) {
         await walkthrough.openSampleNotebook();
       }
       if (isCompactViewport()) {
         shell.collapseRight?.();
+        activateAfterRestore();
       } else {
+        activateAfterRestore();
         openPanel('activity');
       }
     });
