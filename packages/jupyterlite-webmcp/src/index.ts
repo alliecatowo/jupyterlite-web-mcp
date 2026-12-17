@@ -34,6 +34,11 @@ import { AskAboutCommandIDs, AskAboutOutputAffordance, registerAskAboutCommands 
 import { PanelTab, WebMcpPanel } from './ui/panel';
 import { WebMCPStatus } from './ui/status';
 import { activateRestoredMainWidget } from './jupyter/restored';
+import {
+  collapseSidebarsForNarrowViewport,
+  isCompactViewport,
+  observeNarrowViewport
+} from './jupyter/viewport';
 import { WalkthroughRibbonHost } from './walkthrough/banner';
 import { WalkthroughController } from './walkthrough/controller';
 import { isWalkthroughRequested, SAMPLE_NOTEBOOK_PATH, WALKTHROUGH_QUERY_PARAM } from './walkthrough/spec';
@@ -48,12 +53,6 @@ export namespace WalkthroughCommandIDs {
   export const stageExampleProposal = 'jupyterlite-webmcp:stage-example-proposal';
   /** Run prerequisite setup cells and the walkthrough target cell in Pyodide. */
   export const runWalkthroughCell = 'jupyterlite-webmcp:run-walkthrough-cell';
-}
-
-const COMPACT_VIEWPORT_MAX_WIDTH = 860;
-
-function isCompactViewport(): boolean {
-  return typeof window !== 'undefined' && window.innerWidth <= COMPACT_VIEWPORT_MAX_WIDTH;
 }
 
 /**
@@ -294,6 +293,38 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
 
     const proposalMarkers = new ProposalMarkers(tracker, propose);
     app.shell.disposed.connect(() => proposalMarkers.dispose());
+
+    const viewportObserver = observeNarrowViewport({
+      onEnterNarrow: () => {
+        const currentNotebook = tracker.currentWidget;
+        if (
+          initialPath &&
+          currentNotebook &&
+          !currentNotebook.isDisposed &&
+          currentNotebook.context.path === initialPath
+        ) {
+          currentNotebook.addClass('jp-webmcp-demo-open');
+        }
+        collapseSidebarsForNarrowViewport({
+          shell,
+          tracker,
+          panelNode: panel.node,
+          panelId: panel.id,
+          onPanelCollapsed: () => panel.clearReturnFocusTarget()
+        });
+      },
+      onResize: () => {
+        if (
+          !app.shell.isDisposed &&
+          !panel.isDisposed &&
+          panel.isAttached &&
+          panel.isVisible
+        ) {
+          panel.parent?.fit();
+        }
+      }
+    });
+    app.shell.disposed.connect(() => viewportObserver.dispose());
 
     // Lite opens ?path asynchronously and reveals the file browser. At phone
     // widths that can leave no space for the notebook, even after app.restored.

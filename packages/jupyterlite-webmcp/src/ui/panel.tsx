@@ -15,6 +15,7 @@ import { AccessSection } from '../access/panel';
 import { ActivityLog } from '../activity/model';
 import { ActivitySection } from '../activity/panel';
 import { activateRestoredMainWidget } from '../jupyter/restored';
+import { isCompactViewport, isNarrowViewport } from '../jupyter/viewport';
 import { ProposeStore } from '../propose/store';
 import { CommentsFilter, CommentsSection } from '../review/panel';
 import { ReviewStore } from '../review/storage';
@@ -92,12 +93,26 @@ export class WebMcpPanel extends ReactWidget {
     this._propose.changed.connect(this._scheduleUpdate, this);
     this._registry?.changed.connect(this._scheduleUpdate, this);
     this._walkthrough?.changed.connect(this._scheduleUpdate, this);
+
+    if (typeof this.node.addEventListener === 'function') {
+      this.node.addEventListener('keydown', this._onNodeKeyDown);
+    }
+  }
+
+  /** Currently active section tab. */
+  get activeTab(): PanelTab {
+    return this._tab;
   }
 
   /** Switches to `tab`, re-rendering immediately. */
   activateTab(tab: PanelTab): void {
     this._tab = tab;
     this.update();
+  }
+
+  /** Clears any saved external opener target (e.g. after a viewport-driven collapse). */
+  clearReturnFocusTarget(): void {
+    this._returnFocusTarget = null;
   }
 
   /**
@@ -117,11 +132,29 @@ export class WebMcpPanel extends ReactWidget {
     this._pendingFocusTab = targetTab ?? null;
   }
 
+  protected onBeforeShow(
+    msg: Parameters<ReactWidget['onBeforeShow']>[0]
+  ): void {
+    super.onBeforeShow(msg);
+    this._collapseOppositeSidebarIfCompact();
+  }
+
   protected onActivateRequest(
     msg: Parameters<ReactWidget['onActivateRequest']>[0]
   ): void {
     super.onActivateRequest(msg);
-    if (!this._focusOnActivate) {
+    this._collapseOppositeSidebarIfCompact();
+
+    const activeEl =
+      typeof document !== 'undefined' && document.activeElement
+        ? (document.activeElement as HTMLElement)
+        : null;
+    const openedFromRightRail =
+      !this._focusOnActivate &&
+      isNarrowViewport() &&
+      this._isRightRailTab(activeEl);
+
+    if (!this._focusOnActivate && !openedFromRightRail) {
       return;
     }
     this._focusOnActivate = false;
@@ -133,6 +166,9 @@ export class WebMcpPanel extends ReactWidget {
   dispose(): void {
     if (this.isDisposed) {
       return;
+    }
+    if (typeof this.node.removeEventListener === 'function') {
+      this.node.removeEventListener('keydown', this._onNodeKeyDown);
     }
     this._returnFocusTarget = null;
     this._focusOnActivate = false;
@@ -157,6 +193,58 @@ export class WebMcpPanel extends ReactWidget {
   private _toggleWalkthroughExpanded = (): void => {
     this._walkthroughExpanded = !this._walkthroughExpanded;
     this.update();
+  };
+
+  private _collapseOppositeSidebarIfCompact(): void {
+    if (!isCompactViewport()) {
+      return;
+    }
+    try {
+      const shell = this._app.shell as JupyterFrontEnd.IShell & {
+        collapseLeft?: () => void;
+      };
+      shell.collapseLeft?.();
+    } catch {
+      // Presentation only.
+    }
+  }
+
+  private _isRightRailTab(el: HTMLElement | null): boolean {
+    if (!el || typeof el.closest !== 'function') {
+      return false;
+    }
+    const tab = el.closest('.lm-TabBar-tab') as HTMLElement | null;
+    if (!tab) {
+      return false;
+    }
+    const dataId =
+      tab.dataset?.id ??
+      (typeof tab.getAttribute === 'function'
+        ? tab.getAttribute('data-id')
+        : null);
+    if (dataId !== this.id) {
+      return false;
+    }
+    return Boolean(tab.closest('.jp-mod-right') && tab.closest('.jp-SideBar'));
+  }
+
+  private _onNodeKeyDown = (event: KeyboardEvent): void => {
+    if (
+      event.key !== 'Escape' ||
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    ) {
+      return;
+    }
+    if (!isNarrowViewport()) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this._collapseSidebar();
   };
 
   private _focusPanelControl(targetTab: PanelTab): void {

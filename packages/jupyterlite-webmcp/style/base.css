@@ -51,6 +51,8 @@ body[data-jp-theme-light='false'] {
   color: var(--jp-ui-font-color1);
   background: var(--jp-layout-color1);
   height: 100%;
+  min-width: 0;
+  max-width: 100%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -1646,19 +1648,32 @@ button.jp-webmcp-thread-header {
   .jp-webmcp-StatusPopup-tools {
     grid-template-columns: 1fr;
   }
-}
 
-@media (max-width: 640px) {
   /*
-   * On phones, give the expanded Agent sidebar the full inner split-panel
-   * width (viewport minus left/right 33px icon rails, 10px dock padding,
-   * and 4px borders/handles = 80px) using Lumino's own min-width negotiation,
-   * so the notebook is never squeezed into a narrow illegible sliver beside it
-   * and document width never overflows. Collapsing via Close or a walkthrough
-   * action immediately restores the full-width notebook.
+   * At narrow viewports (<= 768px), keep the right sidebar and Agent panel
+   * bounded inside Lumino's split panel so document scrollWidth never exceeds
+   * window.innerWidth (left/right 33px icon rails + 12px dock min-width +
+   * 1px handle + 1px side-area border = 80px). Leave min-width non-!important
+   * on .jp-SideArea and #jp-right-stack so Lumino's BoxLayout/StackedLayout
+   * _fit() can propagate the panel's bounded min-width cleanly without
+   * overflowing or collapsing the opened panel to a ~72px relative hint.
    */
-  #jp-right-stack > .jp-webmcp-Panel {
-    min-width: calc(100vw - 80px) !important;
+  .jp-SideArea[data-side='right']:has(
+      #jp-right-stack > .jp-webmcp-Panel:not(.lm-mod-hidden)
+    ) {
+    min-width: 0;
+    max-width: calc(100vw - 79px);
+  }
+
+  #jp-right-stack:has(> .jp-webmcp-Panel:not(.lm-mod-hidden)) {
+    min-width: 0;
+    max-width: calc(100vw - 80px);
+  }
+
+  #jp-right-stack > .jp-webmcp-Panel.lm-Widget {
+    min-width: min(320px, calc(100vw - 80px));
+    max-width: calc(100vw - 80px);
+    box-sizing: border-box;
   }
 }
 
