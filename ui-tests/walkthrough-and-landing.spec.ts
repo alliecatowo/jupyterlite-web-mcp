@@ -104,6 +104,130 @@ test.describe('landing page and browser-only walkthrough', () => {
     }
   });
 
+  for (const path of [
+    'customer-analysis.ipynb',
+    'needs-review.ipynb',
+    'reviewed-analysis.ipynb',
+    'scratch.ipynb'
+  ]) {
+    test('unguided mobile entry leaves room for ' + path, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 480 });
+      await page.goto('/');
+      const entry = path === 'customer-analysis.ipynb'
+        ? page.getByRole('link', { name: 'Skip the guide', exact: true })
+        : page.locator('.notebook-link[href*="' + path + '"]');
+      await entry.press('Enter');
+      await waitForAppReady(page);
+      await expect(page.locator('.jp-Notebook:visible')).toBeVisible();
+      expect(await page.evaluate(async () => {
+        const { context } = (window as any).jupyterapp.shell.currentWidget;
+        await context.ready;
+        return context.path;
+      })).toBe(path);
+      await expect(page.locator('.jp-webmcp-WalkthroughRibbon')).toHaveCount(0);
+      await expect.poll(() => page.locator('.jp-Notebook').evaluate(el => el.clientWidth)).toBeGreaterThan(220);
+      for (const selector of ['#jp-main-statusbar', '#jp-menu-panel']) {
+        await expect.poll(() => page.locator(selector).evaluate(el =>
+          el.getBoundingClientRect().right
+        )).toBeLessThanOrEqual(320);
+      }
+      await page.getByRole('tab', { name: /File Browser/ }).click();
+      await expect(page.getByRole('region', { name: 'File Browser Section' })).toBeVisible();
+    });
+  }
+
+  test('renaming a notebook during review clears the abandoned guide action', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#hero-launch-walkthrough').click();
+    await waitForAppReady(page);
+    const primary = page.locator('.jp-webmcp-ribbon-actions .jp-webmcp-btn-primary');
+    await primary.click();
+    await expect(page.locator('.jp-webmcp-proposal-example')).toBeVisible();
+    const rename = (name: string) => page.evaluate(
+      path => (window as any).jupyterapp.shell.currentWidget.context.rename(path), name
+    );
+    await rename('temporary-review.ipynb');
+    await expect(page.locator('.jp-webmcp-proposal-example')).toHaveCount(0);
+    await expect(primary).toHaveText('Open sample');
+    await rename('customer-analysis.ipynb');
+    await expect(primary).toHaveText('Try proposal');
+    expect(await getCellSource(page, 'conversion-rate')).toContain('converted / visitors');
+  });
+
+  test('keyboard users can reopen the guide, run and recover saved results', async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.setViewportSize({ width: 320, height: 480 });
+    await page.goto('/');
+    await page.locator('#hero-launch-walkthrough').press('Enter');
+    await waitForAppReady(page);
+    const guide = page.locator('.jp-webmcp-ribbon-inner');
+    const primary = guide.locator('.jp-webmcp-btn-primary');
+    const banner = page.locator('.jp-webmcp-proposal-example');
+    await expect(guide).toContainText('No browser agent API');
+    await guide.getByRole('button', { name: 'Hide walkthrough bar' }).press('Enter');
+    const show = guide.getByRole('button', { name: 'Show notebook bar' });
+    await expect(show).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(primary).toBeFocused();
+    await page.keyboard.press('Enter');
+    const accept = banner.getByRole('button', { name: 'Accept' });
+    await expect(accept).toBeInViewport({ ratio: 1 });
+    await expect(banner).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(accept).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(primary).toHaveText('Run sample');
+    await expect(primary).toBeFocused();
+
+    // Sample focus when React commits, even if the kernel finishes quickly.
+    await guide.evaluate(node => {
+      const observer = new MutationObserver(() => {
+        if (node.getAttribute('data-phase') === 'running') {
+          const action = node.querySelector('.jp-webmcp-btn-primary');
+          node.setAttribute('data-test-running-focus', String(document.activeElement === action));
+          observer.disconnect();
+        }
+      });
+      observer.observe(node, { attributes: true, attributeFilter: ['data-phase'] });
+    });
+    await page.keyboard.press('Enter');
+    await expect(guide).toHaveAttribute('data-test-running-focus', 'true');
+    await expect(guide.locator('.jp-webmcp-ribbon-output')).toContainText('2.9%', {
+      timeout: 240_000
+    });
+    await expect(primary).toHaveText('Run again');
+    await expect(primary).toBeFocused();
+
+    const result = () => page.evaluate(async () => {
+      const panel = (window as any).jupyterapp.shell.currentWidget;
+      await panel.context.ready;
+      return panel.context.model.toJSON().cells.find((cell: any) => cell.id === 'conversion-rate');
+    });
+    const saved = await result();
+    expect(saved.execution_count).toBeGreaterThan(0);
+    expect(JSON.stringify(saved.outputs)).toContain('converted: 36');
+    await page.evaluate(() => (window as any).jupyterapp.commands.execute('docmanager:save'));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload();
+    await waitForAppReady(page);
+    await expect(page.locator('.jp-Notebook:visible')).toBeVisible();
+    expect(await result()).toEqual(saved);
+    await expect(primary).toHaveText('Run sample');
+    await expect(page.locator('.jp-webmcp-walkthrough-primary')).toHaveText('Run setup and conversion');
+    await expect(guide.locator('.jp-webmcp-ribbon-output')).toHaveCount(0);
+
+    await expect(guide).not.toContainText('2.9%');
+
+    // A persisted result must never stand in for successful live execution.
+    await page.evaluate(() => (window as any).jupyterapp.commands.execute('notebook:shutdown-kernel'));
+    await primary.press('Enter');
+    await expect(guide).toHaveAttribute('data-phase', 'error');
+    await expect(guide).toContainText('Select the sample Python kernel');
+    await expect(guide).not.toContainText('2.9%');
+    expect(await result()).toEqual(saved);
+    await expect(primary).toBeFocused();
+  });
+
   test('CRITICAL: desktop browser-only walkthrough connects landing -> diff -> deny -> STALE_CELL preservation -> accept -> real Pyodide run', async ({
     page
   }) => {
@@ -202,6 +326,8 @@ test.describe('landing page and browser-only walkthrough', () => {
     // A changed prerequisite must not be executed or leave stale success on screen.
     const setup = await getCellSource(page, 'working-filter');
     await setCellSourceAsHuman(page, 'working-filter', setup + '\nraise RuntimeError()');
+    await expect(page.locator('.jp-webmcp-ribbon-output')).toHaveCount(0);
+    await expect(agentPanel.locator('.jp-webmcp-walkthrough-primary')).toHaveText('Run setup and conversion');
     await agentPanel.locator('.jp-webmcp-walkthrough-primary').click();
     const status = agentPanel.locator('.jp-webmcp-walkthrough-status');
     await expect(status).toContainText('working-filter');
@@ -372,6 +498,7 @@ test.describe('landing page and browser-only walkthrough', () => {
     await waitForAppReady(page);
     await waitForTools(page);
     const agent = page.locator('.jp-webmcp-Panel-body');
+    await expect(agent.locator('.jp-webmcp-walkthrough-primary')).toHaveText('Stage example proposal');
     const propose = agent.getByRole('button', { name: 'Propose mode' });
     await propose.click();
     await expect(propose).toHaveAttribute('aria-pressed', 'true');
@@ -428,7 +555,10 @@ test.describe('landing page and browser-only walkthrough', () => {
         await expect(page.locator('.jp-webmcp-connection')).toContainText(
           blocked ? 'No browser agent API' : 'Registration stopped after 2 tools'
         );
-        await page.locator('.jp-webmcp-walkthrough-primary').click();
+        const stage = page.locator('.jp-webmcp-walkthrough-primary');
+        await expect(stage).toHaveText('Stage example proposal');
+        await stage.click();
+        await expect(page.locator('.jp-webmcp-proposal-deny')).toBeVisible();
         await page.locator('.jp-webmcp-proposal-deny').click();
         await expect(page.locator('.jp-webmcp-walkthrough-status')).toContainText('Proposal denied');
         expect(errors).toEqual([]);

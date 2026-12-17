@@ -124,6 +124,7 @@ export class WalkthroughController implements IDisposable {
 
     this._env.tracker.currentChanged.connect(this._onNotebookChanged, this);
     this._propose.changed.connect(this._onProposeChanged, this);
+    this._watchNotebook();
   }
 
   get isDisposed(): boolean {
@@ -145,7 +146,13 @@ export class WalkthroughController implements IDisposable {
     this._isDisposed = true;
     this._env.tracker.currentChanged.disconnect(this._onNotebookChanged, this);
     this._propose.changed.disconnect(this._onProposeChanged, this);
+    this._unwatchNotebook();
     Signal.clearData(this);
+  }
+
+  /** A run settling after a notebook switch still owns the execution lock. */
+  get isRunInFlight(): boolean {
+    return this._running;
   }
 
   /** Inspects the currently focused notebook for a deterministic proposal match. */
@@ -182,6 +189,13 @@ export class WalkthroughController implements IDisposable {
         return null;
       }
       await panel.context.ready;
+      if (
+        this._isDisposed ||
+        panel.isDisposed ||
+        panel.context.path !== SAMPLE_NOTEBOOK_PATH
+      ) {
+        return null;
+      }
       this._env.app.shell.activateById(panel.id);
       this._update({
         phase: 'idle',
@@ -215,21 +229,31 @@ export class WalkthroughController implements IDisposable {
       return;
     }
     this._onBeforeFocusCell?.();
+    const selection = this._notebookSelection;
     const cellWidget = await revealCell(panel, index);
     if (
+      this._isCurrentNotebook(panel, selection) &&
       cellWidget &&
       !cellWidget.isDisposed &&
       typeof requestAnimationFrame === 'function'
     ) {
       requestAnimationFrame(() => {
-        if (cellWidget.isDisposed) {
+        if (
+          !this._isCurrentNotebook(panel, selection) ||
+          cellWidget.isDisposed
+        ) {
           return;
         }
         const banner = cellWidget.node.querySelector<HTMLElement>(
           '.jp-webmcp-proposal'
         );
-        if (banner && typeof banner.scrollIntoView === 'function') {
-          banner.focus({ preventScroll: true });
+        if (
+          banner?.isConnected &&
+          typeof banner.scrollIntoView === 'function'
+        ) {
+          if (!banner.contains(document.activeElement)) {
+            banner.focus({ preventScroll: true });
+          }
           banner.scrollIntoView({ block: 'center', behavior: 'auto' });
         }
       });
@@ -393,7 +417,12 @@ export class WalkthroughController implements IDisposable {
 
     try {
       const outcome = await pendingCall;
-      if (this._isDisposed || this._env.tracker.currentWidget !== panel) {
+      if (
+        this._isDisposed ||
+        panel.isDisposed ||
+        panel.context.path !== candidate.notebookPath ||
+        this._env.tracker.currentWidget !== panel
+      ) {
         return;
       }
       if (outcome.status === 'denied') {
@@ -423,10 +452,15 @@ export class WalkthroughController implements IDisposable {
         });
       }
     } catch (err) {
-      this._stagingTarget = null;
-      if (this._isDisposed || this._env.tracker.currentWidget !== panel) {
+      if (
+        this._isDisposed ||
+        panel.isDisposed ||
+        panel.context.path !== candidate.notebookPath ||
+        this._env.tracker.currentWidget !== panel
+      ) {
         return;
       }
+      this._stagingTarget = null;
       if (err instanceof ToolError) {
         if (err.code === 'STALE_CELL') {
           this._update({
@@ -486,12 +520,17 @@ export class WalkthroughController implements IDisposable {
     }
     const panel = this._env.tracker.currentWidget;
     const path = panel?.context.path;
+    const selection = this._notebookSelection;
     const fail = (
       errorCode: string,
       message: string,
       detail: string | null = null
     ) => {
-      if (!this._isDisposed && panel === this._env.tracker.currentWidget) {
+      if (
+        !this._isDisposed &&
+        this._notebookSelection === selection &&
+        (!panel || this._isCurrentNotebook(panel, selection))
+      ) {
         this._update({
           phase: 'error',
           errorCode,
@@ -511,7 +550,10 @@ export class WalkthroughController implements IDisposable {
     let current = 'setup';
     try {
       await panel.context.ready;
-      if (panel !== this._env.tracker.currentWidget || panel.isDisposed) {
+      if (
+        !this._isCurrentNotebook(panel, selection) ||
+        panel.context.path !== path
+      ) {
         return;
       }
       const match = this.inspectCurrent();
@@ -526,6 +568,7 @@ export class WalkthroughController implements IDisposable {
         return;
       }
       const model = panel.context.model;
+      const sourceRevision = this._sourceRevision;
       const ids = [...match.prerequisiteCellIds, match.cellId];
       const cells = readCells(model);
       const plan = ids.map(id => cells.find(cell => cell.id === id));
@@ -562,9 +605,8 @@ export class WalkthroughController implements IDisposable {
       }
 
       const unchanged = () =>
-        !this._isDisposed &&
-        !panel.isDisposed &&
-        this._env.tracker.currentWidget === panel &&
+        this._isCurrentNotebook(panel, selection) &&
+        this._sourceRevision === sourceRevision &&
         panel.context.path === path &&
         panel.sessionContext.session?.kernel === kernel &&
         plan.every(cell => {
@@ -654,10 +696,124 @@ export class WalkthroughController implements IDisposable {
       );
     } finally {
       this._running = false;
+      if (!this._isDisposed) {
+        this._changed.emit();
+      }
     }
   }
 
   private _running = false;
+  private _notebookSelection = 0;
+  private _sourceRevision = 0;
+  private _watchedPanel: NotebookPanel | null = null;
+  private _watchedModel: INotebookModel | null = null;
+  private _watchedSources: string | null = null;
+
+  private _isCurrentNotebook(panel: NotebookPanel, selection: number): boolean {
+    return (
+      !this._isDisposed &&
+      !panel.isDisposed &&
+      !panel.context.isDisposed &&
+      this._notebookSelection === selection &&
+      this._env.tracker.currentWidget === panel
+    );
+  }
+
+  private _unwatchNotebook(): void {
+    this._watchedPanel?.context.pathChanged.disconnect(
+      this._onNotebookChanged,
+      this
+    );
+    this._watchedModel?.contentChanged.disconnect(
+      this._onNotebookContent,
+      this
+    );
+    this._watchedPanel = null;
+    this._watchedModel = null;
+    this._watchedSources = null;
+  }
+
+  private _watchNotebook(): void {
+    this._unwatchNotebook();
+    const panel = this._env.tracker.currentWidget;
+    const selection = ++this._notebookSelection;
+    if (!panel || panel.isDisposed) {
+      return;
+    }
+    // A restored widget can become current before its saved model is populated.
+    const watch = () => {
+      if (!this._isCurrentNotebook(panel, selection)) {
+        return;
+      }
+      this._watchedPanel = panel;
+      this._watchedModel = panel.context.model;
+      this._watchedSources = this._sampleSources(panel);
+      panel.context.pathChanged.connect(this._onNotebookChanged, this);
+      this._watchedModel.contentChanged.connect(this._onNotebookContent, this);
+    };
+    if (panel.context.isReady) {
+      watch();
+    } else {
+      void panel.context.ready.then(
+        () => {
+          if (this._isCurrentNotebook(panel, selection)) {
+            watch();
+            this._changed.emit();
+          }
+        },
+        () => {
+          // The document manager reports load failures.
+        }
+      );
+    }
+  }
+
+  private _sampleSources(panel: NotebookPanel): string {
+    const path = panel.context.path;
+    const model = panel.context.model;
+    const match = matchExampleProposal(path, []);
+    if (match.kind === 'wrong-notebook') {
+      return path;
+    }
+    const target = match.kind === 'ready' ? match.candidate : match;
+    const ids = [target.cellId, ...target.prerequisiteCellIds];
+    // Output and metadata changes also emit contentChanged. Only changes to
+    // the current sample's source or identity invalidate guide state.
+    return JSON.stringify([
+      path,
+      ...ids.map(id => {
+        const index = findCellIndexById(model, id);
+        const cell = index < 0 ? null : model.cells.get(index);
+        return cell && [cell.type, cell.sharedModel.getSource()];
+      })
+    ]);
+  }
+
+  private _onNotebookContent = (): void => {
+    const panel = this._watchedPanel;
+    if (!panel || !this._isCurrentNotebook(panel, this._notebookSelection)) {
+      return;
+    }
+    const sources = this._sampleSources(panel);
+    if (sources === this._watchedSources) {
+      return;
+    }
+    this._watchedSources = sources;
+    this._sourceRevision++;
+    if (this._state.phase === 'accepted' || this._state.phase === 'executed') {
+      this._update({
+        phase: 'idle',
+        targetCellId: null,
+        message: null,
+        detail: null,
+        errorCode: null,
+        outputPreview: null,
+        executionCount: null
+      });
+    } else {
+      this._changed.emit();
+    }
+  };
 
   private _findOpenNotebook(path: string): NotebookPanel | null {
     let found: NotebookPanel | null = null;
@@ -673,6 +829,7 @@ export class WalkthroughController implements IDisposable {
     if (this._isDisposed) {
       return;
     }
+    this._watchNotebook();
     this._stagingTarget = null;
     if (!this._syncPendingProposal()) {
       this._update({
@@ -733,17 +890,26 @@ export class WalkthroughController implements IDisposable {
       denyReason: null
     });
 
+    const selection = this._notebookSelection;
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => {
-        if (this._isDisposed || panel.isDisposed) {
+        if (
+          !this._isCurrentNotebook(panel, selection) ||
+          this._state.activeProposalId !== pendingExample.id
+        ) {
           return;
         }
         const root = cellNode ?? panel.node;
         const banner = root.querySelector<HTMLElement>(
           '.jp-webmcp-proposal-example'
         );
-        if (banner && typeof banner.scrollIntoView === 'function') {
-          banner.focus({ preventScroll: true });
+        if (
+          banner?.isConnected &&
+          typeof banner.scrollIntoView === 'function'
+        ) {
+          if (!banner.contains(document.activeElement)) {
+            banner.focus({ preventScroll: true });
+          }
           banner.scrollIntoView({ block: 'center', behavior: 'auto' });
         }
       });
@@ -752,23 +918,34 @@ export class WalkthroughController implements IDisposable {
   }
 
   private _update(patch: Partial<IWalkthroughState>): void {
+    const panel = this._env.tracker.currentWidget;
+    const selection = this._notebookSelection;
     const decided =
-      this._state.phase === 'pending' && patch.activeProposalId === null;
+      this._state.phase === 'pending' &&
+      patch.activeProposalId === null &&
+      patch.phase !== 'idle';
     this._state = { ...this._state, ...patch };
-    if (decided && typeof requestAnimationFrame === 'function') {
+    if (panel && decided && typeof requestAnimationFrame === 'function') {
       // Removing the focused inline banner sends keyboard focus to the body.
       // Return to the next action without stealing focus from a live editor.
       requestAnimationFrame(() => {
-        if (this._isDisposed || document.activeElement !== document.body) {
+        if (
+          !this._isCurrentNotebook(panel, selection) ||
+          this._state.activeProposalId ||
+          document.activeElement !== document.body
+        ) {
           return;
         }
-        const panel = this._env.tracker.currentWidget;
-        const next =
-          panel?.node.querySelector<HTMLElement>(
-            '.jp-webmcp-ribbon-actions .jp-webmcp-btn-primary'
-          ) ??
-          document.querySelector<HTMLElement>('.jp-webmcp-walkthrough-primary');
-        next?.focus({ preventScroll: true });
+        const next = panel.node.querySelector<HTMLElement>(
+          '.jp-webmcp-ribbon-actions .jp-webmcp-btn-primary, .jp-webmcp-ribbon-show'
+        );
+        const fallback = document.querySelector<HTMLElement>(
+          '.jp-webmcp-walkthrough-primary'
+        );
+        const button = next?.getClientRects().length ? next : fallback;
+        if (button?.getClientRects().length) {
+          button.focus({ preventScroll: true });
+        }
       });
     }
     this._changed.emit();
