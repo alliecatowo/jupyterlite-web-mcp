@@ -21,7 +21,13 @@ export default defineConfig({
     video: 'off'
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } }
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // Opt-in: WebKit is not installed by CI (`playwright install chromium`),
+    // so it only joins the matrix where a runner sets JLITE_WEBKIT=1 and has
+    // run `npx playwright install webkit`.
+    ...(process.env.JLITE_WEBKIT
+      ? [{ name: 'webkit', use: { ...devices['Desktop Safari'] } }]
+      : [])
   ],
   webServer: {
     command: `python3 serve.py --port ${PORT} --directory ../dist`,

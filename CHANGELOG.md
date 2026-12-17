@@ -6,6 +6,19 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The notebook bar no longer resizes its ancestors from inside its
+  `ResizeObserver` callback, which WebKit reported as "ResizeObserver loop
+  completed with undelivered notifications".
+
+### Added
+
+- When a browser does not enable cross-origin isolation (Safari ignores
+  `COEP: credentialless`), the landing page and the status popup now say that
+  Python runs in compatibility mode instead of leaving it unexplained. The
+  isolation headers themselves are unchanged.
+
 ## [0.1.1]
 
 ### Added
