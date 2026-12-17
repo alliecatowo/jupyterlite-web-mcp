@@ -186,6 +186,17 @@ test.describe('landing page and browser-only walkthrough', () => {
     await expect(guide).toHaveAttribute('data-phase', 'running');
     await expect(guide.locator('.jp-webmcp-ribbon-output')).toHaveCount(0);
 
+    // Renaming keeps the panel alive but removes the sample run action.
+    const rename = (name: string) => page.evaluate(
+      path => (window as any).jupyterapp.shell.currentWidget.context.rename(path), name
+    );
+    await rename('temporary-download.ipynb');
+    await expect(primary).toHaveText('Open sample');
+    await expect(guide).not.toContainText('Still waiting for Python');
+    await rename('customer-analysis.ipynb');
+    await expect(guide).toContainText('Still waiting for Python');
+    await expect(primary).toBeDisabled();
+
     await context.unroute(moduleURL);
     await page.evaluate(() => (window as any).jupyterapp.commands.execute('docmanager:save'));
     const accepted = await getCellSource(page, 'conversion-rate');
@@ -202,7 +213,6 @@ test.describe('landing page and browser-only walkthrough', () => {
     await expect(primary).toBeFocused();
     await expect(primary).toHaveText('Run again');
   });
-
 
   test('keyboard users can reopen the guide, run and recover saved results', async ({ page }) => {
     test.setTimeout(300_000);

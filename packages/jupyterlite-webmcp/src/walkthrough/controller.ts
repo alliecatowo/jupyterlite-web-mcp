@@ -139,9 +139,11 @@ export class WalkthroughController implements IDisposable {
     // Selecting a different notebook resets the guide. Show the hint again
     // on return without replacing a new review or another notebook's status.
     if (
-      this._slowRunPanel &&
-      this._slowRunPanel === this._env.tracker.currentWidget &&
-      !this._slowRunPanel.isDisposed &&
+      this._slowRun &&
+      this._slowRun.panel === this._env.tracker.currentWidget &&
+      !this._slowRun.panel.isDisposed &&
+      !this._slowRun.panel.context.isDisposed &&
+      this._slowRun.panel.context.path === this._slowRun.path &&
       (this._state.phase === 'running' || this._state.phase === 'idle')
     ) {
       return {
@@ -612,8 +614,10 @@ export class WalkthroughController implements IDisposable {
       // A failed cold download can leave the kernel connected but silent.
       // Elapsed time alone cannot tell us whether execution has stopped.
       this._runHintTimer = window.setTimeout(() => {
-        this._slowRunPanel = panel;
-        this._changed.emit();
+        if (!panel.isDisposed && !panel.context.isDisposed) {
+          this._slowRun = { panel, path };
+          this._changed.emit();
+        }
       }, 15_000);
       this._onBeforeFocusCell?.();
       await panel.sessionContext.ready;
@@ -729,11 +733,11 @@ export class WalkthroughController implements IDisposable {
   private _clearRunHint(): void {
     window.clearTimeout(this._runHintTimer);
     this._runHintTimer = undefined;
-    this._slowRunPanel = null;
+    this._slowRun = null;
   }
 
   private _runHintTimer: number | undefined;
-  private _slowRunPanel: NotebookPanel | null = null;
+  private _slowRun: { panel: NotebookPanel; path: string } | null = null;
   private _running = false;
   private _notebookSelection = 0;
   private _sourceRevision = 0;
