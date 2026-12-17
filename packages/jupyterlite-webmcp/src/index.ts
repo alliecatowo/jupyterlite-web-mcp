@@ -22,12 +22,37 @@ import { registerReviewCommands, ReviewCommandIDs } from './review/commands';
 import { ReviewMarkers } from './review/markers';
 import { ReviewStore } from './review/storage';
 import { OutputSelectionTracker } from './selection/capture';
-import { IActivityLog, IOutputSelectionTracker, IProposeStore, IReviewStore } from './tokens';
+import {
+  IActivityLog,
+  IOutputSelectionTracker,
+  IProposeStore,
+  IReviewStore,
+  IWebMCPRegistry
+} from './tokens';
 import { AskAboutCommandIDs, AskAboutOutputAffordance, registerAskAboutCommands } from './ui/askAbout';
 import { WebMcpPanel } from './ui/panel';
 import { WebMCPStatus } from './ui/status';
+import { WalkthroughRibbonHost } from './walkthrough/banner';
+import { WalkthroughController } from './walkthrough/controller';
+import { isWalkthroughRequested } from './walkthrough/spec';
 import { WebMCPRegistry } from './webmcp/register';
 import { buildTools } from './webmcp/tools';
+
+/** Command ids for the Agent panel and browser-only walkthrough. */
+export namespace WalkthroughCommandIDs {
+  /** Reveal the right-sidebar Agent panel. */
+  export const openAgentPanel = 'jupyterlite-webmcp:open-agent-panel';
+  /** Stage the deterministic browser-only example proposal on the sample notebook. */
+  export const stageExampleProposal = 'jupyterlite-webmcp:stage-example-proposal';
+  /** Run prerequisite setup cells and the walkthrough target cell in Pyodide. */
+  export const runWalkthroughCell = 'jupyterlite-webmcp:run-walkthrough-cell';
+}
+
+const COMPACT_VIEWPORT_MAX_WIDTH = 860;
+
+function isCompactViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth <= COMPACT_VIEWPORT_MAX_WIDTH;
+}
 
 /**
  * Notebook review threads.
@@ -137,47 +162,133 @@ const proposePlugin: JupyterFrontEndPlugin<ProposeStore> = {
 const panelPlugin: JupyterFrontEndPlugin<void> = {
   id: 'jupyterlite-webmcp:panel',
   description:
-    'The single right-sidebar Agent panel: activity, review comments and per-cell access, in one place.',
+    'The single right-sidebar Agent panel: capability detection, walkthrough, activity, review comments and per-cell access, in one place.',
   autoStart: true,
-  requires: [INotebookTracker, IReviewStore, IActivityLog, IProposeStore],
-  optional: [ILayoutRestorer],
+  requires: [INotebookTracker, IDocumentManager, IReviewStore, IActivityLog, IProposeStore],
+  optional: [ILayoutRestorer, IWebMCPRegistry, IDefaultFileBrowser],
   activate: (
     app: JupyterFrontEnd,
     tracker: INotebookTracker,
+    docManager: IDocumentManager,
     store: ReviewStore,
     log: ActivityLog,
     propose: ProposeStore,
-    restorer: ILayoutRestorer | null
+    restorer: ILayoutRestorer | null,
+    registry: WebMCPRegistry | null,
+    fileBrowser: IDefaultFileBrowser | null
   ): void => {
+    const startedFromLanding =
+      typeof window !== 'undefined' && isWalkthroughRequested(window.location.search);
+
     const access = new AccessOverview(tracker);
     app.shell.disposed.connect(() => access.dispose());
 
-    const panel = new WebMcpPanel({ app, tracker, store, log, access, propose });
+    const env: IJupyterEnv = { app, docManager, tracker, fileBrowser };
+    const shell = app.shell as JupyterFrontEnd.IShell & {
+      collapseLeft?: () => void;
+      collapseRight?: () => void;
+    };
+
+    const walkthrough = new WalkthroughController({
+      env,
+      propose,
+      startedFromLanding,
+      onBeforeFocusCell: () => {
+        if (isCompactViewport()) {
+          shell.collapseRight?.();
+        }
+      }
+    });
+    app.shell.disposed.connect(() => walkthrough.dispose());
+
+    const panel = new WebMcpPanel({
+      app,
+      tracker,
+      store,
+      log,
+      access,
+      propose,
+      registry,
+      walkthrough
+    });
     app.shell.add(panel, 'right', { rank: 900 });
     if (restorer) {
       restorer.add(panel, 'jupyterlite-webmcp-panel');
     }
 
+    const openPanel = (tab?: 'activity' | 'comments' | 'access'): void => {
+      if (tab) {
+        panel.activateTab(tab);
+      }
+      if (isCompactViewport()) {
+        shell.collapseLeft?.();
+      }
+      app.shell.activateById(panel.id);
+    };
+
+    app.commands.addCommand(WalkthroughCommandIDs.openAgentPanel, {
+      label: 'Open Agent Panel',
+      caption: 'Show WebMCP connection status, walkthrough, activity, comments, and access controls.',
+      execute: () => openPanel()
+    });
+
+    app.commands.addCommand(WalkthroughCommandIDs.stageExampleProposal, {
+      label: 'Stage Example Proposal (No API Key)',
+      caption:
+        'Stage a deterministic example edit through the real inline Propose/Deny diff review flow.',
+      execute: async () => {
+        walkthrough.setRibbonVisible(true);
+        await walkthrough.stageExampleProposal();
+      }
+    });
+
+    app.commands.addCommand(WalkthroughCommandIDs.runWalkthroughCell, {
+      label: 'Run Walkthrough Cell in Pyodide',
+      caption: 'Run prerequisite cells and the walkthrough target cell locally in the browser.',
+      execute: async () => {
+        await walkthrough.runVerifiedCells();
+      }
+    });
+
+    const ribbon = new WalkthroughRibbonHost({
+      tracker,
+      walkthrough,
+      registry,
+      openPanel
+    });
+    app.shell.disposed.connect(() => ribbon.dispose());
+
     registerReviewCommands({
       app,
       tracker,
       store,
-      reveal: () => {
-        panel.activateTab('comments');
-        app.shell.activateById(panel.id);
-      }
+      reveal: () => openPanel('comments')
     });
 
     const activityMarkers = new ActivityMarkers(tracker, log, {
-      revealActivityPanel: () => {
-        panel.activateTab('activity');
-        app.shell.activateById(panel.id);
-      }
+      revealActivityPanel: () => openPanel('activity')
     });
     app.shell.disposed.connect(() => activityMarkers.dispose());
 
     const proposalMarkers = new ProposalMarkers(tracker, propose);
     app.shell.disposed.connect(() => proposalMarkers.dispose());
+
+    void app.restored.then(async () => {
+      if (isCompactViewport()) {
+        shell.collapseLeft?.();
+      }
+      if (!startedFromLanding) {
+        return;
+      }
+      if (!tracker.currentWidget) {
+        await walkthrough.openSampleNotebook();
+      }
+      if (isCompactViewport()) {
+        shell.collapseRight?.();
+      } else {
+        openPanel('activity');
+      }
+    });
   }
 };
 
@@ -216,13 +327,14 @@ const outputSelectionPlugin: JupyterFrontEndPlugin<OutputSelectionTracker> = {
  * whatever agent is accompanying them. When it does not, nothing happens and
  * the application is unaffected.
  */
-const webmcpPlugin: JupyterFrontEndPlugin<void> = {
+const webmcpPlugin: JupyterFrontEndPlugin<WebMCPRegistry> = {
   id: 'jupyterlite-webmcp:tools',
   description:
     'Expose the live JupyterLite workspace to a compatible browser agent through WebMCP.',
   autoStart: true,
   requires: [INotebookTracker, IDocumentManager, IReviewStore],
   optional: [IDefaultFileBrowser, IStatusBar, IActivityLog, IOutputSelectionTracker, IProposeStore],
+  provides: IWebMCPRegistry,
   activate: (
     app: JupyterFrontEnd,
     tracker: INotebookTracker,
@@ -233,12 +345,19 @@ const webmcpPlugin: JupyterFrontEndPlugin<void> = {
     activity: ActivityLog | null,
     outputSelection: OutputSelectionTracker | null,
     propose: ProposeStore | null
-  ): void => {
+  ): WebMCPRegistry => {
     const env: IJupyterEnv = { app, docManager, tracker, fileBrowser };
     const registry = new WebMCPRegistry(activity ?? undefined);
 
     if (statusBar) {
-      const item = new WebMCPStatus(registry, activity ?? undefined, tracker);
+      const item = new WebMCPStatus(registry, activity ?? undefined, tracker, {
+        openAgentPanel: () => {
+          void app.commands.execute(WalkthroughCommandIDs.openAgentPanel);
+        },
+        stageExampleProposal: () => {
+          void app.commands.execute(WalkthroughCommandIDs.stageExampleProposal);
+        }
+      });
       statusBar.registerStatusItem('jupyterlite-webmcp:status', {
         item,
         align: 'right',
@@ -249,6 +368,8 @@ const webmcpPlugin: JupyterFrontEndPlugin<void> = {
     void app.started.then(() =>
       registry.register(buildTools(env, review, outputSelection ?? undefined, propose ?? undefined))
     );
+
+    return registry;
   }
 };
 
@@ -260,7 +381,8 @@ export {
   IReviewStore,
   IActivityLog,
   IOutputSelectionTracker,
-  IProposeStore
+  IProposeStore,
+  IWebMCPRegistry
 };
 
 export default [

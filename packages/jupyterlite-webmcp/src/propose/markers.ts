@@ -22,7 +22,7 @@
 import { INotebookTracker, NotebookPanel } from '@jupyterlab/notebook';
 import { IDisposable } from '@lumino/disposable';
 
-import { diffLines, IDiffLine } from '../activity/diff';
+import { diffLines, diffStats, IDiffLine } from '../activity/diff';
 import { LIMITS } from '../limits';
 import { truncateUtf8 as boundedUtf8 } from '../utf8';
 import { ProposalLifecycle } from './lifecycle';
@@ -153,7 +153,9 @@ export class ProposalMarkers implements IDisposable {
     let entry = this._banners.get(proposal.cellId);
     if (!entry) {
       const banner = document.createElement('div');
-      banner.className = 'jp-webmcp-proposal';
+      banner.className =
+        'jp-webmcp-proposal' +
+        (proposal.origin === 'example' ? ' jp-webmcp-proposal-example' : '');
       this._paintBanner(banner, proposal);
       entry = { banner, proposalId: proposal.id };
       this._banners.set(proposal.cellId, entry);
@@ -194,15 +196,45 @@ export class ProposalMarkers implements IDisposable {
   }
 
   private _paintBanner(banner: HTMLElement, proposal: IProposal): void {
+    const isExample = proposal.origin === 'example';
     banner.setAttribute('role', 'region');
-    banner.setAttribute('aria-label', 'Proposed change, awaiting review');
+    banner.setAttribute(
+      'aria-label',
+      isExample
+        ? 'Example proposal, awaiting review'
+        : 'Proposed change, awaiting review'
+    );
+
+    const lines: IDiffLine[] = diffLines(bounded(proposal.before), bounded(proposal.after));
+    const stats = diffStats(lines);
 
     const header = document.createElement('div');
     header.className = 'jp-webmcp-proposal-header';
-    header.textContent = `Proposed change — ${proposal.tool}`;
+
+    const title = document.createElement('span');
+    title.className = 'jp-webmcp-proposal-title';
+    title.textContent = isExample
+      ? `Example proposal (local) — ${proposal.tool}`
+      : `Proposed change — ${proposal.tool}`;
+    header.appendChild(title);
+
+    const statPill = document.createElement('span');
+    statPill.className = 'jp-webmcp-proposal-stats';
+    statPill.textContent = `-${stats.removed} / +${stats.added}`;
+    header.appendChild(statPill);
     banner.appendChild(header);
 
-    const lines: IDiffLine[] = diffLines(bounded(proposal.before), bounded(proposal.after));
+    if (proposal.summary || isExample) {
+      const summary = document.createElement('div');
+      summary.className = 'jp-webmcp-proposal-summary';
+      summary.textContent = proposal.summary
+        ? isExample
+          ? `${proposal.summary} (Deterministic browser-only example · no API key.)`
+          : proposal.summary
+        : 'Deterministic browser-only example · no API key or external model.';
+      banner.appendChild(summary);
+    }
+
     const pre = document.createElement('pre');
     pre.className = 'jp-webmcp-diffBlock jp-webmcp-proposal-diff';
     for (const line of lines) {
@@ -218,6 +250,7 @@ export class ProposalMarkers implements IDisposable {
     actions.className = 'jp-webmcp-proposal-actions';
 
     const acceptButton = document.createElement('button');
+    acceptButton.type = 'button';
     acceptButton.className = 'jp-webmcp-btn jp-webmcp-proposal-accept';
     acceptButton.textContent = 'Accept';
     acceptButton.onclick = () => {
@@ -232,13 +265,29 @@ export class ProposalMarkers implements IDisposable {
     const reasonInput = document.createElement('input');
     reasonInput.type = 'text';
     reasonInput.className = 'jp-webmcp-proposal-reason';
-    reasonInput.placeholder = 'Reason for the agent (optional)';
+    reasonInput.placeholder = isExample
+      ? 'Optional deny reason (returned as PROPOSAL_DENIED)'
+      : 'Reason for the agent (optional)';
+    reasonInput.setAttribute('aria-label', 'Optional reason for denying this proposal');
     // `maxLength` counts UTF-16 code units, each at least one UTF-8 byte, so
     // this is a loose upper bound; the byte-exact cap is applied on Deny.
     reasonInput.maxLength = MAX_DENY_REASON_BYTES;
+    if (typeof reasonInput.addEventListener === 'function') {
+      reasonInput.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          reasonInput.blur();
+        } else if (event.key !== 'Tab') {
+          // Keep typing in the reason field from triggering JupyterLab
+          // command-mode shortcuts (such as `d,d` deleting the cell).
+          event.stopPropagation();
+        }
+      });
+    }
     actions.appendChild(reasonInput);
 
     const denyButton = document.createElement('button');
+    denyButton.type = 'button';
     denyButton.className = 'jp-webmcp-btn jp-webmcp-proposal-deny';
     denyButton.textContent = 'Deny';
     denyButton.onclick = () => {

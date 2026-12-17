@@ -4,6 +4,7 @@ import { ActivityLog } from './activity/model';
 import { ProposeStore } from './propose/store';
 import { OutputSelectionTracker } from './selection/capture';
 import { ReviewStore } from './review/storage';
+import { WebMCPRegistry } from './webmcp/register';
 
 /**
  * Token for the notebook review store.
@@ -54,4 +55,16 @@ export const IOutputSelectionTracker = new Token<OutputSelectionTracker>(
 export const IProposeStore = new Token<ProposeStore>(
   'jupyterlite-webmcp:IProposeStore',
   'Propose/Deny mode: the Direct/Propose toggle and the pending-proposal state machine.'
+);
+
+/**
+ * Token for the live WebMCP tool registry and capability state.
+ *
+ * Provided by `jupyterlite-webmcp:tools` so the Agent panel and walkthrough
+ * ribbon can feature-detect browser WebMCP support and display honest status
+ * without probing `document.modelContext` separately.
+ */
+export const IWebMCPRegistry = new Token<WebMCPRegistry>(
+  'jupyterlite-webmcp:IWebMCPRegistry',
+  'Live WebMCP browser capability detection and tool registration diagnostics.'
 );
