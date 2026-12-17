@@ -39,6 +39,34 @@ const TAB_LABELS: Record<PanelTab, string> = {
   access: 'Access'
 };
 
+const PANEL_TABS: PanelTab[] = ['activity', 'comments', 'access'];
+const PANEL_ID = 'jp-webmcp-tabpanel';
+
+function tabId(tab: PanelTab): string {
+  return `jp-webmcp-tab-${tab}`;
+}
+
+/**
+ * The tab a key press should move to under the ARIA tabs pattern (Left and
+ * Right wrap, Home and End jump), or `null` for any other key.
+ */
+export function nextTab(current: PanelTab, key: string): PanelTab | null {
+  const i = PANEL_TABS.indexOf(current);
+  const n = PANEL_TABS.length;
+  switch (key) {
+    case 'ArrowRight':
+      return PANEL_TABS[(i + 1) % n];
+    case 'ArrowLeft':
+      return PANEL_TABS[(i - 1 + n) % n];
+    case 'Home':
+      return PANEL_TABS[0];
+    case 'End':
+      return PANEL_TABS[n - 1];
+    default:
+      return null;
+  }
+}
+
 /** Options accepted by the {@link WebMcpPanel} constructor. */
 export interface IWebMcpPanelOptions {
   /** The application (kept for parity with other widgets; not used directly). */
@@ -137,20 +165,43 @@ export class WebMcpPanel extends ReactWidget {
             <span className="jp-webmcp-modeHint">Edits wait for your review</span>
           )}
         </div>
-        <div className="jp-webmcp-tabs" role="tablist">
-          {(['activity', 'comments', 'access'] as PanelTab[]).map(tab => (
+        <div className="jp-webmcp-tabs" role="tablist" aria-label="Agent sections">
+          {PANEL_TABS.map(tab => (
             <button
               key={tab}
+              type="button"
               role="tab"
+              id={tabId(tab)}
               aria-selected={this._tab === tab}
+              aria-controls={PANEL_ID}
+              tabIndex={this._tab === tab ? 0 : -1}
+              ref={el => {
+                this._tabEls[tab] = el;
+              }}
               className={'jp-webmcp-btn jp-webmcp-tab' + (this._tab === tab ? ' jp-mod-selected' : '')}
               onClick={() => this.activateTab(tab)}
+              onKeyDown={event => {
+                const next = nextTab(this._tab, event.key);
+                if (next === null) {
+                  return;
+                }
+                event.preventDefault();
+                this.activateTab(next);
+                this._tabEls[next]?.focus();
+              }}
             >
               {TAB_LABELS[tab]}
             </button>
           ))}
         </div>
-        <div className="jp-webmcp-Panel-section">{this._renderSection()}</div>
+        <div
+          className="jp-webmcp-Panel-section"
+          role="tabpanel"
+          id={PANEL_ID}
+          aria-labelledby={tabId(this._tab)}
+        >
+          {this._renderSection()}
+        </div>
       </div>
     );
   }
@@ -176,6 +227,7 @@ export class WebMcpPanel extends ReactWidget {
     }
   }
 
+  private _tabEls: Partial<Record<PanelTab, HTMLButtonElement | null>> = {};
   private _tab: PanelTab = 'activity';
   private _filter: CommentsFilter = 'open';
   private _app: JupyterFrontEnd;
