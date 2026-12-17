@@ -1,5 +1,6 @@
 import {
   activateRestoredMainWidget,
+  hasRestoredMainDocument,
   IFocusDocument,
   IFocusElement,
   IRestoredShell,
@@ -429,5 +430,161 @@ describe('activateRestoredMainWidget', () => {
     ).toBe(true);
     expect(activateById).toHaveBeenCalledTimes(1);
     expect(activateById).toHaveBeenCalledWith('launcher-visible');
+  });
+});
+
+describe('hasRestoredMainDocument', () => {
+  it('returns false when main is empty and tracker has no widget', () => {
+    const { shell } = makeShell({ main: [] });
+
+    expect(hasRestoredMainDocument(shell, makeTracker(null))).toBe(false);
+    expect(hasRestoredMainDocument(shell, null)).toBe(false);
+    expect(hasRestoredMainDocument(shell)).toBe(false);
+  });
+
+  it('returns false when shell is disposed even if a widget is tracked or in main', () => {
+    const nb = makeWidget('nb-1', {
+      path: 'customer-analysis.ipynb',
+      context: { path: 'customer-analysis.ipynb' }
+    });
+    const { shell } = makeShell({ main: [nb], isDisposed: true });
+
+    expect(hasRestoredMainDocument(shell, makeTracker(nb))).toBe(false);
+    expect(hasRestoredMainDocument(shell, makeTracker(null))).toBe(false);
+  });
+
+  it('returns false when main contains only launcher widgets without context', () => {
+    const launcher1 = makeWidget('launcher-1', { kind: 'launcher' });
+    const launcher2 = makeWidget('launcher-2', {
+      kind: 'launcher',
+      context: null
+    });
+    const { shell } = makeShell({ main: [launcher1, launcher2] });
+
+    expect(hasRestoredMainDocument(shell, makeTracker(null))).toBe(false);
+  });
+
+  it('returns true when tracker.currentWidget is live even if main is empty', () => {
+    const tracked = makeWidget('nb-tracked', {
+      path: 'customer-analysis.ipynb',
+      context: { path: 'customer-analysis.ipynb' }
+    });
+    const { shell } = makeShell({ main: [] });
+
+    expect(hasRestoredMainDocument(shell, makeTracker(tracked))).toBe(true);
+  });
+
+  it('returns true when a restored notebook is in main with tracker.currentWidget === null', () => {
+    const restored = makeWidget('nb-restored', {
+      path: 'temporary-renamed.ipynb',
+      context: { path: 'temporary-renamed.ipynb' }
+    });
+    const restoredNoContext = makeWidget('nb-restored-no-ctx', {
+      path: 'renamed.ipynb'
+    });
+
+    const withContext = makeShell({ main: [restored], currentWidget: null });
+    expect(hasRestoredMainDocument(withContext.shell, makeTracker(null))).toBe(
+      true
+    );
+
+    const withoutContext = makeShell({
+      main: [restoredNoContext],
+      currentWidget: null
+    });
+    expect(
+      hasRestoredMainDocument(withoutContext.shell, makeTracker(null))
+    ).toBe(true);
+  });
+
+  it('returns true for multiple restored notebooks including a hidden background tab', () => {
+    const hiddenNotebook = makeWidget('nb-background', {
+      path: 'temporary-renamed.ipynb',
+      context: { path: 'temporary-renamed.ipynb' },
+      isVisible: false
+    });
+    const visibleLauncher = makeWidget('launcher-0', {
+      kind: 'launcher',
+      isVisible: true
+    });
+    const hiddenSecondNotebook = makeWidget('nb-background-2', {
+      path: 'scratch.ipynb',
+      context: { path: 'scratch.ipynb' },
+      isVisible: false
+    });
+
+    const launcherAndHidden = makeShell({
+      main: [visibleLauncher, hiddenNotebook],
+      currentWidget: null
+    });
+    expect(
+      hasRestoredMainDocument(launcherAndHidden.shell, makeTracker(null))
+    ).toBe(true);
+
+    const multiNotebooks = makeShell({
+      main: [hiddenNotebook, hiddenSecondNotebook],
+      currentWidget: null
+    });
+    expect(
+      hasRestoredMainDocument(multiNotebooks.shell, makeTracker(null))
+    ).toBe(true);
+  });
+
+  it('returns true for a non-notebook document like README.md with a context', () => {
+    const readme = makeWidget('md-1', {
+      kind: 'markdown',
+      path: 'README.md',
+      context: { path: 'README.md' }
+    });
+    const { shell } = makeShell({ main: [readme], currentWidget: null });
+
+    expect(hasRestoredMainDocument(shell, makeTracker(null))).toBe(true);
+
+    const launcherIdWithContext = makeWidget('launcher-doc', {
+      kind: 'markdown',
+      path: 'README.md',
+      context: { path: 'README.md' }
+    });
+    const customShell = makeShell({
+      main: [launcherIdWithContext],
+      currentWidget: null
+    });
+    expect(hasRestoredMainDocument(customShell.shell, makeTracker(null))).toBe(
+      true
+    );
+  });
+
+  it('ignores disposed and detached widgets in main and disposed tracker widgets', () => {
+    const disposed = makeWidget('nb-disposed', {
+      path: 'customer-analysis.ipynb',
+      context: { path: 'customer-analysis.ipynb' },
+      isDisposed: true,
+      isAttached: true
+    });
+    const detached = makeWidget('nb-detached', {
+      path: 'scratch.ipynb',
+      context: { path: 'scratch.ipynb' },
+      isDisposed: false,
+      isAttached: false
+    });
+    const launcher = makeWidget('launcher-1', { kind: 'launcher' });
+
+    const onlyInvalid = makeShell({ main: [disposed, detached, launcher] });
+    expect(
+      hasRestoredMainDocument(onlyInvalid.shell, makeTracker(disposed))
+    ).toBe(false);
+    expect(hasRestoredMainDocument(onlyInvalid.shell, makeTracker(null))).toBe(
+      false
+    );
+
+    const live = makeWidget('nb-live', {
+      path: 'needs-review.ipynb',
+      context: { path: 'needs-review.ipynb' },
+      isVisible: false
+    });
+    const withLive = makeShell({ main: [disposed, detached, launcher, live] });
+    expect(hasRestoredMainDocument(withLive.shell, makeTracker(disposed))).toBe(
+      true
+    );
   });
 });

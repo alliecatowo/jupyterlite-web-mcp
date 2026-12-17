@@ -32,7 +32,10 @@ import {
 import { AskAboutCommandIDs, AskAboutOutputAffordance, registerAskAboutCommands } from './ui/askAbout';
 import { WebMcpPanel } from './ui/panel';
 import { WebMCPStatus } from './ui/status';
-import { activateRestoredMainWidget } from './jupyter/restored';
+import {
+  activateRestoredMainWidget,
+  hasRestoredMainDocument
+} from './jupyter/restored';
 import { WalkthroughRibbonHost } from './walkthrough/banner';
 import { WalkthroughController } from './walkthrough/controller';
 import { isWalkthroughRequested, SAMPLE_NOTEBOOK_PATH, WALKTHROUGH_QUERY_PARAM } from './walkthrough/spec';
@@ -182,6 +185,7 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
       typeof window !== 'undefined' && isWalkthroughRequested(window.location.search);
 
     const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+    const resetRequested = query.has('reset');
     const initialPath = startedFromLanding || query.get(WALKTHROUGH_QUERY_PARAM) === '0'
       ? query.get('path')
       : null;
@@ -397,6 +401,7 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
       }
       if (isCompactViewport()) {
         shell.collapseLeft?.();
+        shell.collapseRight?.();
       }
       if (!startedFromLanding) {
         activateAfterRestore();
@@ -405,17 +410,20 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
       // Opening twice makes the late URL activation take keyboard focus
       // from a guide action already in progress.
       if (routedSample) {
-        if (isCompactViewport()) {
-          shell.collapseRight?.();
-        }
         activateAfterRestore();
         return;
       }
-      if (!tracker.currentWidget && !initialPath) {
+      if (
+        !resetRequested &&
+        !initialPath &&
+        !hasRestoredMainDocument(app.shell, tracker)
+      ) {
         await walkthrough.openSampleNotebook();
+        if (app.shell.isDisposed) {
+          return;
+        }
       }
       if (isCompactViewport()) {
-        shell.collapseRight?.();
         activateAfterRestore();
       } else {
         activateAfterRestore();
