@@ -43,6 +43,42 @@
     }
   }
 
+  // The API can exist even if this browser blocks worker registration.
+  function updateRuntimeNote() {
+    var note = document.getElementById('capability-runtime');
+    if (!note) {
+      return;
+    }
+    var isolated = false;
+    var sab = false;
+    var worker = false;
+    try {
+      isolated = window.crossOriginIsolated === true;
+      sab = typeof window.SharedArrayBuffer !== 'undefined';
+      worker = !!(navigator && navigator.serviceWorker);
+    } catch (_err) {
+      /* Treat an unreadable environment as unsupported. */
+    }
+    if (isolated && sab) {
+      note.hidden = true;
+      note.setAttribute('data-runtime-support', 'full');
+      return;
+    }
+    if (worker) {
+      note.setAttribute('data-runtime-support', 'fallback');
+      note.textContent =
+        'Python compatibility mode. Shared memory is unavailable here. Python may start ' +
+        'slowly or fail to start if service workers are blocked. Save before reloading.';
+    } else {
+      note.setAttribute('data-runtime-support', 'limited');
+      note.textContent =
+        'Python may not run here. This browser has neither cross-origin isolation nor service ' +
+        'workers (private browsing can disable them). Try a normal window in a current ' +
+        'Chrome, Edge, Firefox or Safari. Reading proposals and exports still work.';
+    }
+    note.hidden = false;
+  }
+
   function initThemeToggle() {
     var btn = document.getElementById('theme-toggle');
     if (!btn) {
@@ -176,6 +212,7 @@
   }
 
   updateCapabilityBanner();
+  updateRuntimeNote();
   initThemeToggle();
   initStageTabs();
   initCopyButton();

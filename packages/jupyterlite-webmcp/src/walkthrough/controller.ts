@@ -17,6 +17,7 @@ import { hashCellSource } from '../jupyter/revisions';
 import { IJupyterEnv } from '../jupyter/workspace';
 import { ProposeStore } from '../propose/store';
 import { proposeUpdateCell } from '../propose/tools';
+import { describeRuntimeSupport, IRuntimeEnvironment, sampleRuntimeReady } from '../ui/runtimeSupport';
 import {
   ExampleProposalMatch,
   IExampleProposalCandidate,
@@ -178,8 +179,14 @@ export class WalkthroughController implements IDisposable {
         ...this._state,
         message:
           'Still waiting for Python. If stuck, check your connection, save all work and reload.',
-        detail:
-          'The first download can take a while. After reloading, choose Run sample to start again.'
+        detail: [
+          'The first download can take a while. After reloading, choose Run sample to start again.',
+          describeRuntimeSupport(
+            typeof window === 'undefined' ? null : (window as IRuntimeEnvironment)
+          ).startHint
+        ]
+          .filter(Boolean)
+          .join(' ')
       };
     }
     return this._state;
@@ -655,6 +662,21 @@ export class WalkthroughController implements IDisposable {
           'KERNEL_UNAVAILABLE',
           'Select the sample Python kernel to run.',
           'You can still edit cells, review changes and save your notebook.'
+        );
+        return;
+      }
+
+      // A remote JupyterLab kernel does not need a local worker. In Lite,
+      // give an activating worker time to take control before running cells.
+      if (
+        typeof document !== 'undefined' &&
+        document.querySelector('#jupyter-config-data[data-jupyter-lite-root]') &&
+        !(await sampleRuntimeReady(window))
+      ) {
+        fail(
+          'RUNTIME_UNAVAILABLE',
+          'Python needs a service worker. Wait or allow service workers, then retry.',
+          'Your edit is kept. Save before reloading. You can still review and export.'
         );
         return;
       }

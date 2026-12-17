@@ -20,6 +20,7 @@ import {
   LIVE_STATE_WINDOW_MS,
   summarize
 } from './statusText';
+import { describeRuntimeSupport, IRuntimeEnvironment } from './runtimeSupport';
 
 export { describeInFlight, describeLiveState, summarize };
 export type { CellIndexResolver };
@@ -365,6 +366,17 @@ export class WebMCPStatus extends Widget {
         'Python execution (Pyodide), comments, access locks, and the built-in ' +
         'local proposal walkthrough still work without a browser agent or API key.';
       container.appendChild(note);
+    }
+
+    const runtime = describeRuntimeSupport(
+      typeof window === 'undefined' ? null : (window as IRuntimeEnvironment)
+    );
+    if (runtime.detail) {
+      const runtimeNote = document.createElement('div');
+      runtimeNote.className = 'jp-webmcp-StatusPopup-note';
+      runtimeNote.setAttribute('data-runtime-support', runtime.level);
+      runtimeNote.textContent = runtime.summary + '. ' + runtime.detail;
+      container.appendChild(runtimeNote);
     }
 
     if (this._actions.openAgentPanel || this._actions.stageExampleProposal) {
