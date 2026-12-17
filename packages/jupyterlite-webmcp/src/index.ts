@@ -14,6 +14,7 @@ import { registerAccessCommands, AccessCommandIDs } from './access/commands';
 import { AccessMarkers } from './access/markers';
 import { AccessOverview } from './access/overview';
 import { ProvenanceTracker } from './access/provenance';
+import { downloadPlugin } from './jupyter/download';
 import { IJupyterEnv } from './jupyter/workspace';
 import { ProposeCommandIDs, registerProposeCommands } from './propose/commands';
 import { ProposalMarkers } from './propose/markers';
@@ -264,6 +265,7 @@ export {
 };
 
 export default [
+  downloadPlugin,
   reviewPlugin,
   accessPlugin,
   activityPlugin,
