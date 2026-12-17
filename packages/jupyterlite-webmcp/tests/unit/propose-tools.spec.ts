@@ -294,6 +294,26 @@ describe('proposeUpdateCell', () => {
     expect(store.proposals).toHaveLength(0);
   });
 
+  it('a malformed (non-string) sourceHash is INVALID_ARGUMENT, not STALE_CELL, and creates no proposal', async () => {
+    const cellId = 'cell-1';
+    const source = 'print(1)';
+    const { env, cells } = makeEnv([makeCell(cellId, 'code', source)]);
+    const store = new ProposeStore();
+
+    await expect(
+      proposeUpdateCell(env, store, {
+        cellId,
+        source: 'print(2)',
+        expectedSourceHash: 12345 as unknown as string
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    expect(
+      store.pendingFor({ notebookPath: 'notebook.ipynb', cellId })
+    ).toBeNull();
+    expect(store.proposals).toHaveLength(0);
+    expect(cells[0].sharedModel.getSource()).toBe(source);
+  });
+
   it('a second proposal on the same still-pending cell is refused with PROPOSAL_ALREADY_PENDING', async () => {
     const cellId = 'cell-1';
     const source = 'print(1)';
