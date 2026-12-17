@@ -27,6 +27,7 @@ import { LIMITS } from '../limits';
 import { truncateUtf8 as boundedUtf8 } from '../utf8';
 import { ProposalLifecycle } from './lifecycle';
 import { IProposal, MAX_DENY_REASON_BYTES, ProposeStore, truncateUtf8 } from './store';
+import { previewTruncationNotice } from './truncation';
 
 function findCellWidget(panel: NotebookPanel, cellId: string) {
   const widgets = panel.content.widgets;
@@ -259,6 +260,15 @@ export class ProposalMarkers implements IDisposable {
       pre.appendChild(row);
     }
     banner.appendChild(pre);
+
+    const truncated = previewTruncationNotice(proposal.before, proposal.after);
+    if (truncated) {
+      const notice = document.createElement('div');
+      notice.className = 'jp-webmcp-proposal-truncated';
+      notice.setAttribute('role', 'note');
+      notice.textContent = truncated;
+      banner.appendChild(notice);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'jp-webmcp-proposal-actions';
