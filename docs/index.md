@@ -6,7 +6,7 @@ pageClass: jl-page
 sidebar: false
 ---
 
-<h1>Your notebook is already in the browser. Review every edit inline.</h1>
+<h1>Your notebook is already in the browser. Review proposed edits inline.</h1>
 <p class="jl-lede">A free, open-source JupyterLab and JupyterLite extension that lets a browser agent read, edit, run and review the live notebook through WebMCP—with a browser-only walkthrough you can try without an account, server, or API key.</p>
 <div class="jl-actions">
   <a class="jl-primary" href="https://jupyterlite-web-mcp.vercel.app/">try the live demo</a>

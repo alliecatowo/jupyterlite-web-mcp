@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
+  isSampleCode,
   isWalkthroughRequested,
   matchExampleProposal,
   SAMPLE_NOTEBOOK_PATH
@@ -39,6 +42,54 @@ describe('matchExampleProposal', () => {
       'funnel-def',
       'working-filter'
     ]);
+  });
+
+  const original = 'conversion_rate = converted / visitors';
+  it.each([
+    '# ' + original,
+    'previous_' + original,
+    original + '_total',
+    original + ' * 100',
+    original + ' if visitors else 0',
+    'conversion_rate = converted / eligible_sessions ** 2',
+    'print("' + original + '")',
+    'doc = ' + "'''\n" + original + "\n'''",
+    'if enabled:\n  ' + original,
+    original + '\nconversion_rate = 0.42',
+    original + '\nconversion_rate *= 100'
+  ])('preserves ambiguous or custom formulas: %s', source => {
+    expect(
+      matchExampleProposal(SAMPLE_NOTEBOOK_PATH, [
+        { id: 'conversion-rate', type: 'code', source }
+      ]).kind
+    ).toBe('customized');
+  });
+
+  it('patches only the assignment even with identical text in a comment and a string', () => {
+    const prefix = '# ' + original + '\nprint("' + original + '")\n';
+    const match = matchExampleProposal(SAMPLE_NOTEBOOK_PATH, [
+      {
+        id: 'conversion-rate',
+        type: 'code',
+        source: prefix + original + ' # note'
+      }
+    ]);
+    expect(match).toMatchObject({
+      kind: 'ready',
+      candidate: {
+        after: prefix + 'conversion_rate = converted / eligible_sessions # note'
+      }
+    });
+  });
+
+  it('leaves a custom engaged-account formula alone', () => {
+    const source =
+      '# converted = df["converted"].sum()\nconverted = df["converted"].sum() + 1';
+    expect(
+      matchExampleProposal('needs-review.ipynb', [
+        { id: 'conversion-rate', type: 'code', source }
+      ]).kind
+    ).toBe('customized');
   });
 
   it('reports already-applied with an optional zero-guard follow-up after the primary fix lands', () => {
@@ -157,4 +208,44 @@ describe('isWalkthroughRequested', () => {
     expect(isWalkthroughRequested('?webmcp_walkthrough=0')).toBe(false);
     expect(isWalkthroughRequested('?webmcp_walkthrough=false')).toBe(false);
   });
+});
+
+describe('guided execution', () => {
+  it.each(['customer-analysis.ipynb', 'needs-review.ipynb'])(
+    'tracks the bundled code in %s and refuses changed setup',
+    path => {
+      const notebook = JSON.parse(
+        readFileSync(resolve(__dirname, '../../../../content', path), 'utf8')
+      );
+      const cells = notebook.cells.map(
+        (cell: { id: string; cell_type: string; source: string[] }) => ({
+          id: cell.id,
+          type: cell.cell_type,
+          source: cell.source.join('')
+        })
+      );
+      const match = matchExampleProposal(path, cells);
+      expect(match.kind).toBe('ready');
+      if (match.kind !== 'ready') {
+        return;
+      }
+      for (const id of match.candidate.prerequisiteCellIds) {
+        const cell = cells.find((c: { id: string }) => c.id === id);
+        expect(isSampleCode(path, cell)).toBe(true);
+        expect(
+          isSampleCode(path, { ...cell, source: cell.source + '\nprint(42)' })
+        ).toBe(false);
+        expect(isSampleCode(path, { ...cell, type: 'markdown' })).toBe(false);
+      }
+      const target = {
+        id: match.candidate.cellId,
+        type: 'code',
+        source: match.candidate.after
+      };
+      expect(isSampleCode(path, target)).toBe(true);
+      expect(
+        isSampleCode(path, { ...target, source: target.source + '\nprint(42)' })
+      ).toBe(false);
+    }
+  );
 });

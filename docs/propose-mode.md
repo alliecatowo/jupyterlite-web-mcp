@@ -9,7 +9,7 @@ edit before it lands.
 
 ## Turn it on
 
-Use the **Direct mode / Propose mode** button in the Agent panel header, or the
+Select **Direct** or **Propose** in the Agent panel, or the
 `jupyterlite-webmcp:toggle-propose-mode` command from the command palette. It's
 a human-only setting for the whole session; no agent tool can read or change it.
 

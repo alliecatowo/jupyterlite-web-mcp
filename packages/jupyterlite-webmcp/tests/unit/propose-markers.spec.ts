@@ -256,7 +256,7 @@ describe('ProposalMarkers', () => {
     expect(banner).not.toBeNull();
     expect(banner.className).toContain('jp-webmcp-proposal-example');
     expect(banner.querySelector('.jp-webmcp-proposal-title')!.textContent).toBe(
-      'Example proposal (local) — jupyter_update_cell'
+      'Local example'
     );
     expect(banner.querySelector('.jp-webmcp-proposal-stats')!.textContent).toBe(
       '-1 / +1'

@@ -5,18 +5,36 @@ your own JupyterLab or JupyterLite.
 
 ## Try the hosted demo
 
-<ol class="steps">
-<li>Open the <a href="https://jupyterlite-web-mcp.vercel.app/">live demo</a> in any modern browser. The landing page checks whether your browser exposes <code>document.modelContext</code> and links straight into <code>customer-analysis.ipynb</code>.</li>
-<li><strong>No WebMCP agent in your browser yet?</strong> Open the <strong>Agent</strong> panel in the right sidebar (opened automatically from the landing walkthrough CTA) and click <strong>Stage example proposal</strong>. It runs a real, deterministic edit through the exact same Propose/Deny diff review pipeline—inspect the diff, try denying with a reason, accept it, and run the cell on the browser-local Pyodide kernel. No account or API key required.</li>
-<li><strong>Using a WebMCP-capable browser</strong> (ChatGPT's in-app browser, or Chromium with <em>Experimental Web Platform features</em> enabled at <code>chrome://flags</code>): wait for the status bar (bottom right) to read <code>WebMCP ready</code>, open <code>customer-analysis.ipynb</code>, and give your agent the prompt below.</li>
-</ol>
+1. Open the [live demo](https://jupyterlite-web-mcp.vercel.app/) and choose **Try the sample notebook**. It opens `customer-analysis.ipynb` with a guide. **Skip the guide** opens the same notebook without the bar.
+2. Choose **Try proposal** in the bar or **Stage example proposal** in the Agent panel. The sample switches cell updates to Propose mode and suggests a local edit without contacting an agent. Compare the removed and added lines. Use **Tab** to reach Accept, the optional reason and Deny. Press **Enter** on a button to choose it.
+3. **Deny** keeps the original. Try again and **Accept** to divide by eligible paid sessions. If you edited the cell during review, the proposal stops with `STALE_CELL` and preserves your version.
+4. Select **Run sample** or **Run setup and conversion**. Each run executes three setup cells and then `conversion-rate`. The first run needs a network connection to download Python packages. Expect 36 conversions and **2.9%** with the bundled data.
+
+On a phone, open **Agent panel** from the bar and use **Close** to return.
+Browser agent support varies by device. The local example needs JavaScript,
+but no account, agent or API key. If the sample is already fixed, you can run
+it again. Download a copy of your notebook before resetting browser storage.
+
+For a read-only sample, check **Agent → Access** and retry after restoring
+write access if appropriate. If setup or conversion code has been customized,
+review and run those cells manually. For a missing kernel, select Python
+(Pyodide) in the notebook toolbar. You can still edit or download the notebook.
+
+### Try a compatible browser agent
+
+Use a browser and agent that support `document.modelContext`. Check the
+Agent panel for registration. **WebMCP ready** means tools are available.
+It cannot tell you whether an agent is listening. Start on an unchanged
+sample and select **Propose** before asking your agent for an edit.
+Only updates to existing cells wait for review. Other tools, including
+execution, run immediately. Use only trusted agents and notebooks.
 
 ```text
 Open customer-analysis.ipynb. The conversion rate looks wrong to me:
 read the conversion-rate cell and check its denominator against how
 eligible_sessions is defined further up. If it's wrong, fix only that
-expression, rerun the cell, and leave a review comment on the line you
-changed explaining why.
+expression. After I accept, run the setup cells and conversion-rate.
+Leave a review comment on the changed line explaining why.
 ```
 
 You should see the targeted cell ring and report `Applying…`,

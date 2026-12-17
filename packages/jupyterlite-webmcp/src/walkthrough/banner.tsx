@@ -126,54 +126,53 @@ class WalkthroughRibbonWidget extends ReactWidget {
     }
 
     let headline = 'Local walkthrough · no API key needed';
-    if (wt.message) {
+    if (wt.phase === 'pending') {
+      headline = 'Review the change below.';
+    } else if (wt.message) {
       headline = wt.message;
     } else if (match.kind === 'ready') {
-      headline = 'Try an inline diff proposal on conversion-rate (no API key)';
+      headline = 'Try a local edit. No key needed.';
     } else if (match.kind === 'already-applied') {
       headline = match.message;
     } else if (match.kind === 'wrong-notebook') {
       headline = 'Open customer-analysis.ipynb for the guided proposal walkthrough';
     }
 
-    let primaryLabel = 'Stage example proposal';
+    let primaryLabel = 'Try proposal';
     let primaryDisabled = false;
     let primaryAction = (): void => {
       void this._walkthrough.stageExampleProposal();
     };
 
     if (match.kind === 'wrong-notebook') {
-      primaryLabel = 'Open sample notebook';
+      primaryLabel = 'Open sample';
       primaryAction = () => {
         void this._walkthrough.openSampleNotebook();
       };
     } else if (wt.phase === 'pending') {
-      primaryLabel = 'Jump to inline diff';
+      primaryLabel = 'Review edit';
       primaryAction = () => {
         void this._walkthrough.focusTargetCell();
       };
     } else if (wt.phase === 'running') {
-      primaryLabel = 'Running in Pyodide…';
+      primaryLabel = 'Running…';
       primaryDisabled = true;
     } else if (wt.phase === 'blocked') {
-      primaryLabel = 'Open Access rules';
-      primaryAction = () => {
-        this._openPanel('access');
-      };
+      primaryLabel = 'Retry edit';
     } else if (wt.phase === 'executed') {
-      primaryLabel = 'Re-run cell';
+      primaryLabel = 'Run again';
       primaryAction = () => {
         void this._walkthrough.runVerifiedCells();
       };
     } else if (wt.phase === 'accepted' || match.kind === 'already-applied') {
-      primaryLabel = 'Run cell in Pyodide';
+      primaryLabel = 'Run sample';
       primaryAction = () => {
         void this._walkthrough.runVerifiedCells();
       };
     }
 
     return (
-      <div className="jp-webmcp-ribbon-inner">
+      <div className="jp-webmcp-ribbon-inner" data-phase={wt.phase}>
         <div className="jp-webmcp-ribbon-copy" aria-live="polite">
           <span className={`jp-webmcp-pill jp-webmcp-pill-${connectionTone}`}>
             <span className="jp-webmcp-dot" aria-hidden="true" />

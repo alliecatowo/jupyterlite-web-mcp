@@ -9,6 +9,8 @@
  * matching returns `'customized'` and never overwrites their work.
  */
 
+import { parser } from '@lezer/python';
+
 /** Default walkthrough sample notebook bundled in `content/`. */
 export const SAMPLE_NOTEBOOK_PATH = 'customer-analysis.ipynb';
 
@@ -77,6 +79,41 @@ const CUSTOMER_GUARDED =
 const NEEDS_REVIEW_BUG = 'converted = df["converted"].sum()';
 const NEEDS_REVIEW_FIXED = 'converted = active_customers["converted"].sum()';
 
+// Match a single top-level Python assignment. Identical text in comments,
+// literals, nested scopes and longer expressions must never be patched.
+function assignment(source: string, name: string) {
+  const tree = parser.parse(source);
+  const writes: { from: number; to: number; topLevel: boolean }[] = [];
+  let invalid = false;
+  tree.iterate({
+    enter(node) {
+      if (node.type.isError) {
+        invalid = true;
+      }
+      if (node.name !== 'AssignStatement' && node.name !== 'UpdateStatement') {
+        return;
+      }
+      const lhs = node.node.firstChild;
+      if (lhs && source.slice(lhs.from, lhs.to) === name) {
+        writes.push({
+          from: node.from,
+          to: node.to,
+          topLevel: node.node.parent?.name === 'Script'
+        });
+      }
+    }
+  });
+  if (invalid || writes.length !== 1 || !writes[0].topLevel) {
+    return null;
+  }
+  const { from, to } = writes[0];
+  return {
+    text: source.slice(from, to),
+    replaceWith: (value: string) =>
+      source.slice(0, from) + value + source.slice(to)
+  };
+}
+
 function basename(path: string): string {
   const parts = path.split('/');
   return parts[parts.length - 1] || path;
@@ -102,7 +139,9 @@ export function matchExampleProposal(
 
   if (name === 'customer-analysis.ipynb') {
     const prerequisiteCellIds = ['load-data', 'funnel-def', 'working-filter'];
-    const target = cells.find(c => c.id === 'conversion-rate' && c.type === 'code');
+    const target = cells.find(
+      c => c.id === 'conversion-rate' && c.type === 'code'
+    );
     if (!target) {
       return {
         kind: 'customized',
@@ -114,24 +153,24 @@ export function matchExampleProposal(
       };
     }
 
-    if (target.source.includes(CUSTOMER_BUG)) {
+    const formula = assignment(target.source, 'conversion_rate');
+    if (formula?.text === CUSTOMER_BUG) {
       return {
         kind: 'ready',
         candidate: {
           notebookPath,
           cellId: target.id,
           title: 'Fix conversion denominator',
-          summary:
-            'Divide by eligible_sessions (1,223 paid checkout sessions) instead of visitors (1,778 sessions including free tier).',
+          summary: 'Count only paid sessions in the denominator.',
           before: target.source,
-          after: target.source.replace(CUSTOMER_BUG, CUSTOMER_FIXED),
+          after: formula.replaceWith(CUSTOMER_FIXED),
           prerequisiteCellIds,
           variant: 'primary-fix'
         }
       };
     }
 
-    if (target.source.includes(CUSTOMER_GUARDED)) {
+    if (formula?.text === CUSTOMER_GUARDED) {
       return {
         kind: 'already-applied',
         notebookPath,
@@ -142,7 +181,7 @@ export function matchExampleProposal(
       };
     }
 
-    if (target.source.includes(CUSTOMER_FIXED)) {
+    if (formula?.text === CUSTOMER_FIXED) {
       return {
         kind: 'already-applied',
         notebookPath,
@@ -157,7 +196,7 @@ export function matchExampleProposal(
           summary:
             'Return 0.0 instead of ZeroDivisionError if a filtered slice has no eligible sessions.',
           before: target.source,
-          after: target.source.replace(CUSTOMER_FIXED, CUSTOMER_GUARDED),
+          after: formula.replaceWith(CUSTOMER_GUARDED),
           prerequisiteCellIds,
           variant: 'zero-guard'
         }
@@ -176,7 +215,9 @@ export function matchExampleProposal(
 
   if (name === 'needs-review.ipynb') {
     const prerequisiteCellIds = ['load-data', 'clean', 'active-users'];
-    const target = cells.find(c => c.id === 'conversion-rate' && c.type === 'code');
+    const target = cells.find(
+      c => c.id === 'conversion-rate' && c.type === 'code'
+    );
     if (!target) {
       return {
         kind: 'customized',
@@ -188,7 +229,8 @@ export function matchExampleProposal(
       };
     }
 
-    if (target.source.includes(NEEDS_REVIEW_BUG)) {
+    const formula = assignment(target.source, 'converted');
+    if (formula?.text === NEEDS_REVIEW_BUG) {
       return {
         kind: 'ready',
         candidate: {
@@ -198,14 +240,14 @@ export function matchExampleProposal(
           summary:
             'Count conversions within active_customers so numerator and denominator share the same 10+ session cohort.',
           before: target.source,
-          after: target.source.replace(NEEDS_REVIEW_BUG, NEEDS_REVIEW_FIXED),
+          after: formula.replaceWith(NEEDS_REVIEW_FIXED),
           prerequisiteCellIds,
           variant: 'primary-fix'
         }
       };
     }
 
-    if (target.source.includes(NEEDS_REVIEW_FIXED)) {
+    if (formula?.text === NEEDS_REVIEW_FIXED) {
       return {
         kind: 'already-applied',
         notebookPath,
@@ -231,6 +273,73 @@ export function matchExampleProposal(
     currentPath: notebookPath,
     samplePath: SAMPLE_NOTEBOOK_PATH
   };
+}
+
+// Guided execution is opt-in and limited to the bundled code. Notebook
+// names, cell IDs and saved execution counts alone can't establish that
+// the user is about to run the sample. Keep custom code for manual runs.
+const sampleSources: Record<string, string> = {
+  'load-data': `import pandas as pd
+import matplotlib.pyplot as plt
+
+df = pd.read_csv("data/customers.csv")
+df.head()`,
+  'funnel-def': `# The funnel only counts sessions where checkout was actually shown.
+eligible_sessions = df.loc[df["plan"] != "free", "sessions"].sum()
+visitors = df["sessions"].sum()
+
+print("visitors:", visitors)
+print("eligible_sessions:", eligible_sessions)`,
+  'working-filter': `working = df[df["plan"] != "free"].copy()
+len(working)`,
+  'customer-analysis.ipynb': `converted = working["converted"].sum()
+
+# Conversion against the funnel baseline
+conversion_rate = converted / visitors
+
+print(f"converted: {converted}")
+print(f"conversion rate: {conversion_rate:.1%}")`,
+  clean: `# Filtering out churned accounts so we're looking at the active book.
+df.drop(df[df["churned"] == 1].index, inplace=True)
+df.reset_index(drop=True, inplace=True)
+print(f"{len(df)} active accounts remain")`,
+  'active-users': `# Engaged users: accounts with double-digit session counts.
+active_customers = df[df["sessions"] >= 10]
+print(f"{len(active_customers)} engaged accounts")`,
+  'needs-review.ipynb': `converted = df["converted"].sum()
+conversion_rate = converted / len(active_customers)
+
+print(f"converted: {converted}")
+print(f"conversion rate: {conversion_rate:.1%}")`
+};
+
+function executableLines(source: string): string {
+  return source
+    .split(/\r?\n/)
+    .filter(line => line.trim() && !line.trim().startsWith('#'))
+    .join('\n');
+}
+
+export function isSampleCode(path: string, cell: IWalkthroughCell): boolean {
+  if (cell.type !== 'code') {
+    return false;
+  }
+  const target = cell.id === 'conversion-rate';
+  const original = sampleSources[target ? basename(path) : cell.id];
+  if (typeof original !== 'string') {
+    return false;
+  }
+  const source = executableLines(cell.source);
+  if (!target) {
+    return source === executableLines(original);
+  }
+  const fixed = executableLines(original)
+    .replace(CUSTOMER_BUG, CUSTOMER_FIXED)
+    .replace(NEEDS_REVIEW_BUG, NEEDS_REVIEW_FIXED);
+  return (
+    source === fixed ||
+    source === fixed.replace(CUSTOMER_FIXED, CUSTOMER_GUARDED)
+  );
 }
 
 /**

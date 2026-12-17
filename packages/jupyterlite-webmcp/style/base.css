@@ -241,6 +241,11 @@ body[data-jp-theme-light='false'] {
   flex-wrap: wrap;
 }
 
+.jp-webmcp-modeChoices {
+  display: inline-flex;
+  gap: 4px;
+}
+
 .jp-webmcp-modeToggle {
   font-weight: 600;
 }
@@ -1471,18 +1476,37 @@ body[data-jp-theme-light='false'] {
     min-width: 0;
   }
 
-  .jp-webmcp-proposal-actions {
-    flex-direction: column;
-    align-items: stretch;
+  .jp-webmcp-proposal-example .jp-webmcp-diffLine-context {
+    display: none;
   }
 
-  .jp-webmcp-proposal-accept,
-  .jp-webmcp-proposal-deny,
+  .jp-webmcp-proposal-diff .jp-webmcp-diffLine {
+    padding: 3px 6px;
+    font: 12px/1.35 var(--jp-code-font-family);
+    overflow-wrap: anywhere;
+  }
+
+  .jp-webmcp-proposal-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
   .jp-webmcp-proposal-reason {
-    flex: 0 0 auto;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    min-width: 0;
     width: 100%;
+    font-size: 16px;
+  }
+
+  .jp-webmcp-proposal-reason::placeholder {
+    font-size: 12px;
+  }
+
+  .jp-webmcp-proposal-actions > .jp-webmcp-btn,
+  .jp-webmcp-proposal-actions > .jp-webmcp-proposal-reason {
     min-height: 40px;
-    height: 40px;
     box-sizing: border-box;
   }
 
@@ -1494,15 +1518,22 @@ body[data-jp-theme-light='false'] {
   .jp-webmcp-ribbon-inner {
     flex-direction: column;
     align-items: stretch;
-    padding: 8px 10px;
-    gap: 8px;
+    padding: 6px 8px;
+    gap: 6px;
   }
 
   .jp-webmcp-ribbon-copy {
     flex: 1 1 auto;
   }
 
+  .jp-webmcp-ribbon-actions .jp-webmcp-btn {
+    padding-inline: 6px;
+    white-space: normal;
+  }
+
   .jp-webmcp-ribbon-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
     display: flex;
     width: 100%;
   }
@@ -1526,6 +1557,100 @@ body[data-jp-theme-light='false'] {
    */
   #jp-right-stack > .jp-webmcp-Panel {
     min-width: calc(100vw - 68px) !important;
+  }
+}
+
+/* Keep JupyterLab controls reachable even when the menu is translated
+   or the user zooms in. Limit host layout changes to the guided sample. */
+@media (max-width: 640px) {
+  body:has(.jp-webmcp-WalkthroughRibbon) #jp-menu-panel {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  body:has(.jp-webmcp-WalkthroughRibbon) #jp-MainMenu {
+    width: max-content;
+  }
+
+  body:has(.jp-webmcp-WalkthroughRibbon) #jp-MainMenu .lm-MenuBar-item {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+
+  body:has(.jp-webmcp-WalkthroughRibbon) #jp-main-statusbar {
+    padding-inline: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  body:has(.jp-webmcp-WalkthroughRibbon) #jp-main-statusbar .jp-StatusBar-Item {
+    margin: 0;
+    padding-inline: 3px;
+  }
+
+  body:has(.jp-webmcp-WalkthroughRibbon) #jp-main-statusbar .jp-StatusBar-TextItem {
+    font-size: 11px;
+  }
+
+  .jp-webmcp-ribbon-copy { gap: 4px; }
+  .jp-webmcp-ribbon-output { white-space: pre-wrap; }
+  .jp-webmcp-ribbon-inner[data-phase="pending"] .jp-webmcp-ribbon-text,
+  .jp-webmcp-ribbon-inner[data-phase="executed"] .jp-webmcp-ribbon-text {
+    display: none;
+  }
+
+  .jp-webmcp-Panel-body .jp-webmcp-tab {
+    min-width: 0;
+    padding-inline: 2px;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 375px) {
+  /* Drop the passive mode label before clipping any actionable status item. */
+  body:has(.jp-webmcp-WalkthroughRibbon) #jp-main-statusbar
+  .jp-StatusBar-Right > .jp-StatusBar-Item:not(.jp-mod-highlighted):has(> .jp-StatusBar-TextItem:not([role])) {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  body:has(.jp-webmcp-WalkthroughRibbon) #jp-MainMenu .lm-MenuBar-item {
+    padding-inline: 2px;
+  }
+
+  .jp-webmcp-proposal {
+    padding: 7px;
+    margin-inline: 0;
+    max-width: 100%;
+  }
+}
+
+@media (max-height: 575px) and (max-width: 768px) {
+  .jp-webmcp-ribbon-inner[data-phase="pending"] .jp-webmcp-ribbon-copy {
+    display: none;
+  }
+
+  .jp-webmcp-proposal-example .jp-webmcp-proposal-summary {
+    margin-bottom: 4px;
+    line-height: 1.25;
+  }
+}
+
+@media (max-height: 420px) and (max-width: 768px) {
+  .jp-webmcp-proposal-example .jp-webmcp-proposal-summary {
+    display: none;
+  }
+
+  .jp-webmcp-proposal-example {
+    padding-block: 4px;
+    margin-block: 3px;
+  }
+
+  .jp-webmcp-proposal-example .jp-webmcp-proposal-diff {
+    padding-block: 0;
+    margin-bottom: 3px;
   }
 }
 

@@ -28,20 +28,18 @@
       pill.dataset.state = 'available';
       card.dataset.state = 'available';
       pillText.textContent = 'WebMCP API detected in this browser';
-      title.textContent = 'Ready for browser agents (22 tools)';
-      tag.textContent = 'document.modelContext';
+      title.textContent = 'WebMCP support detected';
+      tag.textContent = '22 tools';
       body.textContent =
-        'Opening any sample notebook registers 22 live WebMCP tools for a compatible browser agent. ' +
-        'This page never summons an agent automatically—you can also run the deterministic local proposal walkthrough right away.';
+        'The notebook can register tools for a compatible agent. Open the Agent panel to check registration. The sample uses a built-in example.';
     } else {
       pill.dataset.state = 'unavailable';
       card.dataset.state = 'unavailable';
-      pillText.textContent = 'No browser WebMCP API detected — local walkthrough ready';
-      title.textContent = 'Browser-only mode (no agent API in this browser)';
+      pillText.textContent = 'No browser WebMCP API';
+      title.textContent = 'Local example ready';
       tag.textContent = 'No key needed';
       body.textContent =
-        'This browser does not expose document.modelContext, so no external agent can attach to this tab. ' +
-        'Python execution (Pyodide), cell editing, comments, access locks, and the deterministic proposal diff walkthrough all run locally right now.';
+        'This browser lacks document.modelContext. You can still review a built-in proposal and run Python locally with Pyodide.';
     }
   }
 
@@ -104,6 +102,13 @@
         tab.focus();
       }
     }
+
+    document.querySelectorAll('[data-preview]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var tab = document.getElementById('stage-tab-' + button.dataset.preview);
+        activate(tab, true);
+      });
+    });
 
     tabs.forEach(function (tab, index) {
       tab.addEventListener('click', function () {

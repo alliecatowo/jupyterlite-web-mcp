@@ -1,5 +1,13 @@
 import { expect, Page, test } from '@playwright/test';
-import { getCellSource, openLab, setCellSourceAsHuman } from './utils';
+import {
+  awaitBackgroundCall,
+  callTool,
+  callToolInBackground,
+  getCellSource,
+  openLab,
+  setCellSourceAsHuman,
+  waitForTools
+} from './utils';
 import { installWebMCPShim } from './webmcp-shim';
 
 async function waitForAppReady(page: Page): Promise<void> {
@@ -49,6 +57,12 @@ test.describe('landing page and browser-only walkthrough', () => {
     await page.keyboard.press('Home');
     await expect(diffTab).toHaveAttribute('aria-selected', 'true');
 
+    await page.locator('[data-preview="accepted"]').click();
+    await expect(acceptedTab).toBeFocused();
+    await diffTab.click();
+    await page.locator('[data-preview="denied"]').click();
+    await expect(deniedTab).toBeFocused();
+
     // Theme toggle works and updates aria-pressed
     const themeToggle = page.locator('#theme-toggle');
     const beforePressed = await themeToggle.getAttribute('aria-pressed');
@@ -57,9 +71,7 @@ test.describe('landing page and browser-only walkthrough', () => {
     expect(afterPressed).not.toBe(beforePressed);
 
     // Zero horizontal overflow
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth
-    );
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(overflow).toBe(false);
     expect(pageErrors).toEqual([]);
     expect(failedRequests).toEqual([]);
@@ -114,16 +126,14 @@ test.describe('landing page and browser-only walkthrough', () => {
     // Agent panel auto-opens on desktop from landing walkthrough and explains missing agent support
     const agentPanel = page.locator('.jp-webmcp-Panel-body');
     await expect(agentPanel).toBeVisible();
-    await expect(agentPanel.locator('.jp-webmcp-connection')).toContainText(
-      'No browser agent API'
-    );
+    await expect(agentPanel.locator('.jp-webmcp-connection')).toContainText('No browser agent API');
     await expect(page.locator('.jp-webmcp-WalkthroughRibbon')).toBeVisible();
 
     // 1. Stage deterministic example proposal via the real Propose/Deny review UI
     await agentPanel.locator('.jp-webmcp-walkthrough-primary').click();
     const banner = page.locator('.jp-webmcp-proposal');
     await expect(banner).toBeVisible();
-    await expect(banner).toContainText('Example proposal (local) — jupyter_update_cell');
+    await expect(banner).toContainText('Local example');
     await expect(banner).toContainText('-1 / +1');
     await expect(banner).toContainText('- conversion_rate = converted / visitors');
     await expect(banner).toContainText('+ conversion_rate = converted / eligible_sessions');
@@ -168,14 +178,35 @@ test.describe('landing page and browser-only walkthrough', () => {
     expect(acceptedSource).toContain('conversion_rate = converted / eligible_sessions');
     await expect(page.locator('.jp-webmcp-diffToggle')).toBeVisible();
 
-    // 5. Actually run the notebook cells in browser-local Pyodide and verify the 2.9% output!
-    await agentPanel.locator('.jp-webmcp-walkthrough-primary', { hasText: 'Run cell in Pyodide' }).click();
-    await expect(agentPanel.locator('.jp-webmcp-walkthrough-status')).toContainText(
-      '2.9%',
-      { timeout: 240_000 }
-    );
-    await expect(page.locator('.jp-OutputArea-output', { hasText: 'conversion rate: 2.9%' }).first()).toBeVisible();
+    // A reopened notebook can have saved counts but no variables in its new kernel.
+    await page.evaluate(() => {
+      const cells = (window as any).jupyterapp.shell.currentWidget.context.model.cells;
+      for (let i = 0; i < cells.length; i++) {
+        if (['load-data', 'funnel-def', 'working-filter'].includes(cells.get(i).id)) {
+          cells.get(i).executionCount = 99;
+        }
+      }
+    });
 
+    // 5. Actually run the notebook cells in browser-local Pyodide and verify the 2.9% output!
+    await agentPanel
+      .locator('.jp-webmcp-walkthrough-primary', { hasText: 'Run setup and conversion' })
+      .click();
+    await expect(agentPanel.locator('.jp-webmcp-walkthrough-status')).toContainText('2.9%', {
+      timeout: 240_000
+    });
+    await expect(
+      page.locator('.jp-OutputArea-output', { hasText: 'conversion rate: 2.9%' }).first()
+    ).toBeVisible();
+
+    // A changed prerequisite must not be executed or leave stale success on screen.
+    const setup = await getCellSource(page, 'working-filter');
+    await setCellSourceAsHuman(page, 'working-filter', setup + '\nraise RuntimeError()');
+    await agentPanel.locator('.jp-webmcp-walkthrough-primary').click();
+    const status = agentPanel.locator('.jp-webmcp-walkthrough-status');
+    await expect(status).toContainText('working-filter');
+    await expect(status).not.toContainText('2.9%');
+    await expect(status).toContainText('run custom cells manually');
     expect(pageErrors).toEqual([]);
   });
 
@@ -222,6 +253,9 @@ test.describe('landing page and browser-only walkthrough', () => {
 
     // Restore Editable and verify recovery works
     await page.locator('.jp-webmcp-notebookAccess-select').selectOption('write');
+    await agentPanel.getByRole('button', { name: 'Retry proposal' }).click();
+    await expect(page.locator('.jp-webmcp-proposal')).toBeVisible();
+    await page.locator('.jp-webmcp-proposal-deny').click();
     expect(pageErrors).toEqual([]);
   });
 
@@ -266,7 +300,7 @@ test.describe('landing page and browser-only walkthrough', () => {
     await banner.locator('.jp-webmcp-proposal-accept').click();
     await expect(banner).toHaveCount(0);
 
-    await ribbon.locator('.jp-webmcp-btn-primary', { hasText: 'Run cell in Pyodide' }).click();
+    await ribbon.locator('.jp-webmcp-btn-primary', { hasText: 'Run sample' }).click();
     await expect(ribbon).toContainText('2.9%', { timeout: 240_000 });
 
     // 5. Open and close Agent panel cleanly on phone
@@ -276,4 +310,129 @@ test.describe('landing page and browser-only walkthrough', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  for (const [width, height] of [
+    [320, 480],
+    [320, 568],
+    [390, 520],
+    [568, 320]
+  ]) {
+    test('keyboard review, menu and status fit ' + width + 'x' + height, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.locator('#hero-launch-walkthrough').press('Enter');
+      await waitForAppReady(page);
+      const primary = page.locator('.jp-webmcp-ribbon-actions .jp-webmcp-btn-primary');
+      await primary.press('Enter');
+      const banner = page.locator('.jp-webmcp-proposal-example');
+      await expect(banner).toBeFocused();
+      for (const selector of ['#jp-main-statusbar', '#jp-menu-panel', '.jp-webmcp-proposal-diff']) {
+        await expect
+          .poll(() => page.locator(selector).evaluate(el => el.scrollWidth - el.clientWidth))
+          .toBeLessThanOrEqual(1);
+      }
+      // Check actual hit targets before Playwright has a chance to scroll.
+      await expect
+        .poll(
+          () =>
+            banner.locator('button,input').evaluateAll(
+              controls =>
+                controls.length === 3 &&
+                controls.every(el => {
+                  const r = el.getBoundingClientRect();
+                  return [
+                    [r.left + 3, r.top + 3],
+                    [r.right - 3, r.bottom - 3]
+                  ].every(([x, y]) => document.elementFromPoint(x, y) === el);
+                })
+            ),
+          { timeout: 5000 }
+        )
+        .toBe(true);
+      await page.keyboard.press('Tab');
+      await expect(banner.getByRole('button', { name: 'Accept' })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('keep');
+      await expect(banner.getByRole('textbox')).toHaveValue('keep');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await expect(banner).toHaveCount(0);
+      await expect(primary).toBeFocused();
+      expect(await getCellSource(page, 'conversion-rate')).toContain('converted / visitors');
+    });
+  }
+
+  test('agent review stays distinct from the sample with a compatible test browser', async ({
+    page
+  }) => {
+    await page.addInitScript(installWebMCPShim);
+    await page.goto('/');
+    await page.locator('#hero-launch-walkthrough').click();
+    await waitForAppReady(page);
+    await waitForTools(page);
+    const agent = page.locator('.jp-webmcp-Panel-body');
+    const propose = agent.getByRole('button', { name: 'Propose mode' });
+    await propose.click();
+    await expect(propose).toHaveAttribute('aria-pressed', 'true');
+    const cell = (await callTool(page, 'jupyter_get_cells', { cellIds: ['conversion-rate'] })).payload
+      .cells[0];
+    await callToolInBackground(page, '__agentEdit', 'jupyter_update_cell', {
+      cellId: cell.id ?? 'conversion-rate',
+      expectedSourceHash: cell.sourceHash,
+      source: cell.source + '\n# agent suggestion'
+    });
+    const proposal = page.locator('.jp-webmcp-proposal');
+    await expect(proposal).toContainText('agent suggestion');
+    await agent.locator('.jp-webmcp-walkthrough-primary').click();
+    await expect(agent).toContainText('pending agent edit');
+    await expect(proposal).not.toContainText('Local example');
+    await proposal.getByRole('button', { name: 'Deny' }).click();
+    expect((await awaitBackgroundCall(page, '__agentEdit')).payload.status).toBe('denied');
+    await agent.getByRole('button', { name: 'Direct mode' }).click();
+    await expect(propose).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  for (const blocked of [true, false]) {
+    test(
+      'local review survives ' + (blocked ? 'blocked browser API access' : 'partial registration'),
+      async ({ page }) => {
+        const errors: Error[] = [];
+        page.on('pageerror', error => errors.push(error));
+        await page.addInitScript(deny => {
+          let registered = 0;
+          const api = {
+            registerTool() {
+              if (registered++ === 2) {
+                throw new Error('Browser refused registration');
+              }
+            }
+          };
+          Object.defineProperty(document, 'modelContext', {
+            configurable: true,
+            get() {
+              if (deny) {
+                throw new DOMException('Blocked', 'SecurityError');
+              }
+              return api;
+            }
+          });
+        }, blocked);
+        await page.goto('/');
+        await expect(page.locator('#capability-pill')).toHaveAttribute(
+          'data-state',
+          blocked ? 'unavailable' : 'available'
+        );
+        await page.locator('#hero-launch-walkthrough').click();
+        await waitForAppReady(page);
+        await expect(page.locator('.jp-webmcp-connection')).toContainText(
+          blocked ? 'No browser agent API' : 'Registration stopped after 2 tools'
+        );
+        await page.locator('.jp-webmcp-walkthrough-primary').click();
+        await page.locator('.jp-webmcp-proposal-deny').click();
+        await expect(page.locator('.jp-webmcp-walkthrough-status')).toContainText('Proposal denied');
+        expect(errors).toEqual([]);
+      }
+    );
+  }
 });

@@ -21,6 +21,7 @@ import {
   ExampleProposalMatch,
   IExampleProposalCandidate,
   IWalkthroughCell,
+  isSampleCode,
   matchExampleProposal,
   SAMPLE_NOTEBOOK_PATH
 } from './spec';
@@ -153,7 +154,10 @@ export class WalkthroughController implements IDisposable {
     if (!panel || panel.isDisposed || !panel.context.model) {
       return matchExampleProposal(null, []);
     }
-    return matchExampleProposal(panel.context.path, readCells(panel.context.model));
+    return matchExampleProposal(
+      panel.context.path,
+      readCells(panel.context.model)
+    );
   }
 
   /** Shows or hides the compact notebook walkthrough ribbon. */
@@ -183,7 +187,7 @@ export class WalkthroughController implements IDisposable {
         phase: 'idle',
         notebookPath: panel.context.path,
         errorCode: null,
-        message: 'Sample notebook ready. Stage the example proposal to review the diff inline.',
+        message: 'Try a local edit. No API key needed.',
         detail: null
       });
       return panel;
@@ -212,13 +216,20 @@ export class WalkthroughController implements IDisposable {
     }
     this._onBeforeFocusCell?.();
     const cellWidget = await revealCell(panel, index);
-    if (cellWidget && !cellWidget.isDisposed && typeof requestAnimationFrame === 'function') {
+    if (
+      cellWidget &&
+      !cellWidget.isDisposed &&
+      typeof requestAnimationFrame === 'function'
+    ) {
       requestAnimationFrame(() => {
         if (cellWidget.isDisposed) {
           return;
         }
-        const banner = cellWidget.node.querySelector<HTMLElement>('.jp-webmcp-proposal');
+        const banner = cellWidget.node.querySelector<HTMLElement>(
+          '.jp-webmcp-proposal'
+        );
         if (banner && typeof banner.scrollIntoView === 'function') {
+          banner.focus({ preventScroll: true });
           banner.scrollIntoView({ block: 'center', behavior: 'auto' });
         }
       });
@@ -230,7 +241,9 @@ export class WalkthroughController implements IDisposable {
    * exact same review, diff, access-guard, and sourceHash pipeline used by
    * `jupyter_update_cell`.
    */
-  async stageExampleProposal(options: { useFollowUp?: boolean } = {}): Promise<void> {
+  async stageExampleProposal(
+    options: { useFollowUp?: boolean } = {}
+  ): Promise<void> {
     let panel = this._env.tracker.currentWidget;
     if (!panel || panel.isDisposed) {
       panel = await this.openSampleNotebook();
@@ -240,6 +253,9 @@ export class WalkthroughController implements IDisposable {
     }
     await panel.context.ready;
 
+    if (panel !== this._env.tracker.currentWidget || this._running) {
+      return;
+    }
     let match = this.inspectCurrent();
     if (match.kind === 'wrong-notebook') {
       panel = await this.openSampleNotebook();
@@ -252,7 +268,11 @@ export class WalkthroughController implements IDisposable {
     let candidate: IExampleProposalCandidate | null = null;
     if (match.kind === 'ready') {
       candidate = match.candidate;
-    } else if (match.kind === 'already-applied' && options.useFollowUp && match.followUpCandidate) {
+    } else if (
+      match.kind === 'already-applied' &&
+      options.useFollowUp &&
+      match.followUpCandidate
+    ) {
       candidate = match.followUpCandidate;
     } else if (match.kind === 'already-applied') {
       this._update({
@@ -261,7 +281,8 @@ export class WalkthroughController implements IDisposable {
         targetCellId: match.cellId,
         errorCode: null,
         message: match.message,
-        detail: 'Run the cell below to verify the updated conversion rate in Pyodide.'
+        detail:
+          'Run the cell below to verify the updated conversion rate in Pyodide.'
       });
       await this.focusTargetCell(match.cellId);
       return;
@@ -278,7 +299,11 @@ export class WalkthroughController implements IDisposable {
       return;
     }
 
-    if (!candidate) {
+    if (
+      !candidate ||
+      panel !== this._env.tracker.currentWidget ||
+      candidate.notebookPath !== panel.context.path
+    ) {
       return;
     }
 
@@ -286,6 +311,16 @@ export class WalkthroughController implements IDisposable {
       notebookPath: panel.context.path,
       cellId: candidate.cellId
     });
+    if (existing && existing.origin !== 'example') {
+      this._update({
+        phase: 'error',
+        errorCode: 'PROPOSAL_ALREADY_PENDING',
+        message: 'Review the pending agent edit before trying the example.',
+        detail: null
+      });
+      await this.focusTargetCell(existing.cellId);
+      return;
+    }
     if (existing) {
       this._update({
         phase: 'pending',
@@ -313,8 +348,7 @@ export class WalkthroughController implements IDisposable {
     }
 
     const cellModel = panel.context.model.cells.get(index);
-    const liveSource = cellModel.sharedModel.getSource();
-    const expectedSourceHash = hashCellSource(cellModel.type, liveSource);
+    const expectedSourceHash = hashCellSource(cellModel.type, candidate.before);
 
     // Explicit human click on the walkthrough CTA turns Propose mode on so the
     // UI accurately reflects that edits wait for inline Accept/Deny.
@@ -325,6 +359,13 @@ export class WalkthroughController implements IDisposable {
     this._onBeforeFocusCell?.();
     const revealedCell = await revealCell(panel, index);
 
+    if (
+      panel.isDisposed ||
+      panel !== this._env.tracker.currentWidget ||
+      panel.context.path !== candidate.notebookPath
+    ) {
+      return;
+    }
     // Note: `proposeUpdateCell` awaits `resolveNotebook` before calling
     // `proposeStore.propose(...)`, so `_onProposeChanged` below transitions
     // `phase` to `'pending'` and scrolls the newly painted banner into view
@@ -352,7 +393,7 @@ export class WalkthroughController implements IDisposable {
 
     try {
       const outcome = await pendingCall;
-      if (this._isDisposed) {
+      if (this._isDisposed || this._env.tracker.currentWidget !== panel) {
         return;
       }
       if (outcome.status === 'denied') {
@@ -376,12 +417,14 @@ export class WalkthroughController implements IDisposable {
           notebookPath: panel.context.path,
           errorCode: null,
           denyReason: null,
-          message: 'Proposal accepted and applied through updateCell.',
-          detail: 'Run the cell in Pyodide now to verify the updated conversion rate.'
+          message: 'Edit applied. Run setup and conversion.',
+          detail:
+            'Run repeats the three setup cells and then runs conversion-rate.'
         });
       }
     } catch (err) {
-      if (this._isDisposed) {
+      this._stagingTarget = null;
+      if (this._isDisposed || this._env.tracker.currentWidget !== panel) {
         return;
       }
       if (err instanceof ToolError) {
@@ -436,160 +479,185 @@ export class WalkthroughController implements IDisposable {
     }
   }
 
-  /**
-   * Executes the prerequisite setup cells (if not yet executed in this kernel
-   * session) and the target cell on the real browser-local Pyodide kernel.
-   */
+  /** Replay setup on every run. Saved counts say nothing about this kernel. */
   async runVerifiedCells(): Promise<void> {
+    if (this._running || this._isDisposed) {
+      return;
+    }
     const panel = this._env.tracker.currentWidget;
-    if (!panel || panel.isDisposed) {
-      this._update({
-        phase: 'error',
-        errorCode: 'NO_ACTIVE_NOTEBOOK',
-        message: 'Open customer-analysis.ipynb first to run the walkthrough cell.',
-        detail: null
-      });
+    const path = panel?.context.path;
+    const fail = (
+      errorCode: string,
+      message: string,
+      detail: string | null = null
+    ) => {
+      if (!this._isDisposed && panel === this._env.tracker.currentWidget) {
+        this._update({
+          phase: 'error',
+          errorCode,
+          message,
+          detail,
+          executionCount: null,
+          outputPreview: null
+        });
+      }
+    };
+    if (!panel || panel.isDisposed || !path) {
+      fail('NO_ACTIVE_NOTEBOOK', 'Open the sample notebook first.');
       return;
     }
 
-    await panel.context.ready;
-    const match = this.inspectCurrent();
-    let targetCellId = this._state.targetCellId ?? 'conversion-rate';
-    let prerequisiteCellIds: string[] = [];
-
-    if (match.kind === 'ready') {
-      targetCellId = match.candidate.cellId;
-      prerequisiteCellIds = match.candidate.prerequisiteCellIds;
-    } else if (match.kind === 'already-applied' || match.kind === 'customized') {
-      targetCellId = match.cellId;
-      prerequisiteCellIds = match.prerequisiteCellIds;
-    }
-
-    const model = panel.context.model;
-    const targetIndex = findCellIndexById(model, targetCellId);
-    if (targetIndex === -1) {
-      this._update({
-        phase: 'error',
-        errorCode: 'CELL_NOT_FOUND',
-        message: `Cell "${targetCellId}" is not in this notebook.`,
-        detail: null
-      });
-      return;
-    }
-
-    this._update({
-      phase: 'running',
-      notebookPath: panel.context.path,
-      targetCellId,
-      errorCode: null,
-      message: 'Starting Pyodide and running setup + conversion-rate…',
-      detail: 'First execution downloads Python packages once inside this browser tab.'
-    });
-
+    this._running = true;
+    let current = 'setup';
     try {
-      await panel.sessionContext.ready;
-    } catch (err) {
-      this._update({
-        phase: 'error',
-        errorCode: 'KERNEL_UNAVAILABLE',
-        message: 'In-browser Python kernel failed to start.',
-        detail:
-          (err instanceof Error ? err.message : String(err)) +
-          ' You can still inspect code, edit cells, review diffs, and export .ipynb files.'
-      });
-      return;
-    }
-
-    if (!panel.sessionContext.session?.kernel) {
-      this._update({
-        phase: 'error',
-        errorCode: 'KERNEL_UNAVAILABLE',
-        message: 'No Python kernel is attached to this notebook.',
-        detail:
-          'You can still edit cells, inspect proposals, and save standard .ipynb files locally.'
-      });
-      return;
-    }
-
-    const runQueue: string[] = [];
-    for (const prereqId of prerequisiteCellIds) {
-      const idx = findCellIndexById(model, prereqId);
-      if (idx === -1) {
-        continue;
-      }
-      const cell = model.cells.get(idx);
-      if (cell.type === 'code' && (cell as ICodeCellModel).executionCount === null) {
-        runQueue.push(prereqId);
-      }
-    }
-    runQueue.push(targetCellId);
-
-    this._onBeforeFocusCell?.();
-
-    for (const id of runQueue) {
-      if (this._isDisposed || panel.isDisposed) {
+      await panel.context.ready;
+      if (panel !== this._env.tracker.currentWidget || panel.isDisposed) {
         return;
       }
-      const idx = findCellIndexById(model, id);
-      if (idx === -1) {
-        continue;
+      const match = this.inspectCurrent();
+      if (match.kind !== 'already-applied' || match.notebookPath !== path) {
+        fail('NOT_READY', 'Review and accept the sample edit before running.');
+        return;
       }
-      const widget = await revealCell(panel, idx);
-      if (!widget || !(widget instanceof CodeCell)) {
-        continue;
+      if (
+        this._propose.pendingFor({ notebookPath: path, cellId: match.cellId })
+      ) {
+        await this.focusTargetCell(match.cellId);
+        return;
       }
-      try {
-        await CodeCell.execute(widget, panel.sessionContext, {
+      const model = panel.context.model;
+      const ids = [...match.prerequisiteCellIds, match.cellId];
+      const cells = readCells(model);
+      const plan = ids.map(id => cells.find(cell => cell.id === id));
+      for (const [index, cell] of plan.entries()) {
+        if (!cell || !isSampleCode(path, cell)) {
+          fail(
+            'CUSTOMIZED_CELL',
+            'Check “' + ids[index] + '” before running.',
+            'A sample cell is missing or changed. Review your code and run custom cells manually.'
+          );
+          return;
+        }
+      }
+      this._update({
+        phase: 'running',
+        notebookPath: path,
+        targetCellId: match.cellId,
+        errorCode: null,
+        executionCount: null,
+        outputPreview: null,
+        message: 'Running setup and conversion…',
+        detail: 'The first run downloads Python packages in this tab.'
+      });
+      this._onBeforeFocusCell?.();
+      await panel.sessionContext.ready;
+      const kernel = panel.sessionContext.session?.kernel;
+      if (!kernel || kernel.name !== 'python') {
+        fail(
+          'KERNEL_UNAVAILABLE',
+          'Select the sample Python kernel to run.',
+          'You can still edit cells, review changes and save your notebook.'
+        );
+        return;
+      }
+
+      const unchanged = () =>
+        !this._isDisposed &&
+        !panel.isDisposed &&
+        this._env.tracker.currentWidget === panel &&
+        panel.context.path === path &&
+        panel.sessionContext.session?.kernel === kernel &&
+        plan.every(cell => {
+          if (!cell) {
+            return false;
+          }
+          const index = findCellIndexById(model, cell.id);
+          const live = index < 0 ? null : model.cells.get(index);
+          return (
+            live?.type === 'code' &&
+            live.sharedModel.getSource() === cell.source
+          );
+        });
+      for (const id of ids) {
+        current = id;
+        if (!unchanged()) {
+          fail(
+            'STALE_CELL',
+            'Notebook or kernel changed. Review before retrying.'
+          );
+          return;
+        }
+        const widget = await revealCell(panel, findCellIndexById(model, id));
+        if (
+          !(widget instanceof CodeCell) ||
+          widget.isDisposed ||
+          widget.model.id !== id ||
+          !unchanged()
+        ) {
+          fail(
+            'CELL_NOT_FOUND',
+            'Could not run “' + id + '”. Check the sample cells.'
+          );
+          return;
+        }
+        const reply = await CodeCell.execute(widget, panel.sessionContext, {
           deletedCells: model.deletedCells,
           recordTiming: true
         });
-      } catch (err) {
-        this._update({
-          phase: 'error',
-          errorCode: 'EXECUTION_ERROR',
-          message: `Execution failed while running "${id}".`,
-          detail: err instanceof Error ? err.message : String(err)
-        });
-        return;
+        if (!unchanged() || widget.isDisposed) {
+          fail('STALE_CELL', 'Notebook or kernel changed during execution.');
+          return;
+        }
+        const outputs = rawOutputs(widget.model);
+        const error = firstErrorOutput(outputs);
+        if (error) {
+          fail(
+            error.ename,
+            'Cell “' + id + '” raised ' + error.ename + '.',
+            error.evalue
+          );
+          return;
+        }
+        if (
+          reply?.content.status !== 'ok' ||
+          widget.model.executionCount === null
+        ) {
+          fail('EXECUTION_ERROR', 'Python did not finish “' + id + '”.');
+          return;
+        }
+        if (id === match.cellId) {
+          const summary = summarizeOutputs(outputs);
+          if (!outputs.length || !/conversion rate: [0-9.]+%/.test(summary)) {
+            fail(
+              'NO_OUTPUT',
+              'No conversion output received. Check the cell and try again.'
+            );
+            return;
+          }
+          this._update({
+            phase: 'executed',
+            notebookPath: path,
+            targetCellId: id,
+            errorCode: null,
+            executionCount: widget.model.executionCount,
+            outputPreview: summary,
+            message: 'Run complete.',
+            detail: 'Setup and conversion ran in the notebook kernel.'
+          });
+        }
       }
-
-      const codeModel = widget.model as ICodeCellModel;
-      const errOut = firstErrorOutput(rawOutputs(codeModel));
-      if (errOut) {
-        this._update({
-          phase: 'error',
-          errorCode: errOut.ename,
-          targetCellId: id,
-          executionCount: codeModel.executionCount ?? null,
-          outputPreview: summarizeOutputs(rawOutputs(codeModel)),
-          message: `Cell "${id}" raised ${errOut.ename}.`,
-          detail: errOut.evalue || 'See the traceback output inside the notebook cell.'
-        });
-        return;
-      }
-    }
-
-    const finalIdx = findCellIndexById(model, targetCellId);
-    if (finalIdx !== -1) {
-      await revealCell(panel, finalIdx);
-      const finalCell = model.cells.get(finalIdx) as ICodeCellModel;
-      const outputs = rawOutputs(finalCell);
-      const summary = summarizeOutputs(outputs);
-      this._update({
-        phase: 'executed',
-        notebookPath: panel.context.path,
-        targetCellId,
-        errorCode: null,
-        executionCount: finalCell.executionCount ?? null,
-        outputPreview: summary,
-        message: 'Ran in browser-local Pyodide.',
-        detail:
-          finalCell.executionCount !== null
-            ? `Verified locally in In [${finalCell.executionCount}].`
-            : 'Verified locally in Pyodide.'
-      });
+    } catch (err) {
+      fail(
+        'EXECUTION_ERROR',
+        'Could not run “' + current + '”. Check the kernel and try again.',
+        err instanceof Error ? err.message : String(err)
+      );
+    } finally {
+      this._running = false;
     }
   }
+
+  private _running = false;
 
   private _findOpenNotebook(path: string): NotebookPanel | null {
     let found: NotebookPanel | null = null;
@@ -605,7 +673,22 @@ export class WalkthroughController implements IDisposable {
     if (this._isDisposed) {
       return;
     }
-    this._changed.emit();
+    this._stagingTarget = null;
+    if (!this._syncPendingProposal()) {
+      this._update({
+        phase: 'idle',
+        notebookPath: this._env.tracker.currentWidget?.context.path ?? null,
+        activeProposalId: null,
+        targetCellId: null,
+        title: null,
+        message: null,
+        detail: null,
+        errorCode: null,
+        denyReason: null,
+        outputPreview: null,
+        executionCount: null
+      });
+    }
   };
 
   private _onProposeChanged = (): void => {
@@ -645,7 +728,7 @@ export class WalkthroughController implements IDisposable {
       title,
       message: `Example proposal staged inline below ${pendingExample.cellId}.`,
       detail:
-        'Inspect the -/+ diff below the cell. Try denying with a reason, editing the cell to test STALE_CELL, or clicking Accept.',
+        'Review the highlighted change. Accept to apply it, or deny to keep your code.',
       errorCode: null,
       denyReason: null
     });
@@ -656,8 +739,11 @@ export class WalkthroughController implements IDisposable {
           return;
         }
         const root = cellNode ?? panel.node;
-        const banner = root.querySelector<HTMLElement>('.jp-webmcp-proposal');
+        const banner = root.querySelector<HTMLElement>(
+          '.jp-webmcp-proposal-example'
+        );
         if (banner && typeof banner.scrollIntoView === 'function') {
+          banner.focus({ preventScroll: true });
           banner.scrollIntoView({ block: 'center', behavior: 'auto' });
         }
       });
@@ -666,7 +752,25 @@ export class WalkthroughController implements IDisposable {
   }
 
   private _update(patch: Partial<IWalkthroughState>): void {
+    const decided =
+      this._state.phase === 'pending' && patch.activeProposalId === null;
     this._state = { ...this._state, ...patch };
+    if (decided && typeof requestAnimationFrame === 'function') {
+      // Removing the focused inline banner sends keyboard focus to the body.
+      // Return to the next action without stealing focus from a live editor.
+      requestAnimationFrame(() => {
+        if (this._isDisposed || document.activeElement !== document.body) {
+          return;
+        }
+        const panel = this._env.tracker.currentWidget;
+        const next =
+          panel?.node.querySelector<HTMLElement>(
+            '.jp-webmcp-ribbon-actions .jp-webmcp-btn-primary'
+          ) ??
+          document.querySelector<HTMLElement>('.jp-webmcp-walkthrough-primary');
+        next?.focus({ preventScroll: true });
+      });
+    }
     this._changed.emit();
   }
 
@@ -674,7 +778,11 @@ export class WalkthroughController implements IDisposable {
   private _env: IJupyterEnv;
   private _propose: ProposeStore;
   private _onBeforeFocusCell?: () => void;
-  private _stagingTarget: { notebookPath: string; cellId: string; title: string } | null = null;
+  private _stagingTarget: {
+    notebookPath: string;
+    cellId: string;
+    title: string;
+  } | null = null;
   private _state: IWalkthroughState;
   private _changed = new Signal<WalkthroughController, void>(this);
 }

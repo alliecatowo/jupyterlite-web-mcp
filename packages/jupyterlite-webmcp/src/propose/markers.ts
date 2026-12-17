@@ -198,6 +198,7 @@ export class ProposalMarkers implements IDisposable {
   private _paintBanner(banner: HTMLElement, proposal: IProposal): void {
     const isExample = proposal.origin === 'example';
     banner.setAttribute('role', 'region');
+    banner.tabIndex = -1;
     banner.setAttribute(
       'aria-label',
       isExample
@@ -214,8 +215,11 @@ export class ProposalMarkers implements IDisposable {
     const title = document.createElement('span');
     title.className = 'jp-webmcp-proposal-title';
     title.textContent = isExample
-      ? `Example proposal (local) — ${proposal.tool}`
+      ? 'Local example'
       : `Proposed change — ${proposal.tool}`;
+    if (isExample) {
+      title.title = proposal.tool;
+    }
     header.appendChild(title);
 
     const statPill = document.createElement('span');
@@ -229,7 +233,7 @@ export class ProposalMarkers implements IDisposable {
       summary.className = 'jp-webmcp-proposal-summary';
       summary.textContent = proposal.summary
         ? isExample
-          ? `${proposal.summary} (Deterministic browser-only example · no API key.)`
+          ? `${proposal.summary} No key needed.`
           : proposal.summary
         : 'Deterministic browser-only example · no API key or external model.';
       banner.appendChild(summary);
@@ -266,7 +270,7 @@ export class ProposalMarkers implements IDisposable {
     reasonInput.type = 'text';
     reasonInput.className = 'jp-webmcp-proposal-reason';
     reasonInput.placeholder = isExample
-      ? 'Optional deny reason (returned as PROPOSAL_DENIED)'
+      ? 'Deny reason (optional)'
       : 'Reason for the agent (optional)';
     reasonInput.setAttribute('aria-label', 'Optional reason for denying this proposal');
     // `maxLength` counts UTF-16 code units, each at least one UTF-8 byte, so

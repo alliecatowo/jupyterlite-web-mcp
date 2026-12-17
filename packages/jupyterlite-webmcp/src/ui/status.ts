@@ -195,7 +195,7 @@ export class WebMCPStatus extends Widget {
     const availability = document.createElement('div');
     availability.className = 'jp-webmcp-StatusPopup-availability';
     availability.textContent = state.registrationError
-      ? 'This page could not publish its notebook tools.'
+      ? 'Registration stopped after ' + state.toolCount + ' tools. The local example still works.'
       : state.available
         ? 'This page has published ' +
           state.toolNames.length +

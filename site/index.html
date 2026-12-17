@@ -12,6 +12,11 @@
       content="Free, open-source JupyterLite workspace and JupyterLab extension. Run Python locally in your browser, review proposed edits as inline diffs, and expose 22 WebMCP tools to compatible browser agents. No account, no server, no API keys."
     />
     <link rel="stylesheet" href="./landing.css" />
+    <noscript>
+      <style>
+        #capability-pill, #theme-toggle, #copy-install-btn, .stage-tabs, .proposal-preview-actions { display: none; }
+      </style>
+    </noscript>
     <script id="jupyter-config-data" type="application/json" data-jupyter-lite-root=".">
       {}
     </script>
@@ -78,7 +83,7 @@
             class="btn btn-primary btn-compact"
             href="./lab/index.html?path=customer-analysis.ipynb&webmcp_walkthrough=1"
           >
-            Open notebook
+            Open<span class="header-long"> notebook</span>
           </a>
         </div>
       </div>
@@ -101,14 +106,12 @@
 
             <h1>
               Your notebook is already in the browser.<br />
-              Review every edit inline.
+              Review edits inline.
             </h1>
 
             <p class="hero-lede">
-              A free, open-source JupyterLite workspace and JupyterLab extension. Run Python locally
-              in this tab with Pyodide, inspect proposed cell edits as line diffs, and expose 22
-              structured tools when a WebMCP browser agent is present—no account, no server, no API
-              keys.
+              Open a real Python notebook and fix a conversion rate. Compare the proposed change,
+              decide what to keep, then run it in your browser. Free to try, with no sign-in or API key.
             </p>
 
             <div class="hero-cta">
@@ -117,14 +120,14 @@
                 id="hero-launch-walkthrough"
                 href="./lab/index.html?path=customer-analysis.ipynb&webmcp_walkthrough=1"
               >
-                Open sample notebook &amp; try a proposal
+                Try the sample notebook
               </a>
               <a
                 class="btn btn-secondary"
                 id="hero-launch-lab"
                 href="./lab/index.html?path=customer-analysis.ipynb"
               >
-                Open plain JupyterLab
+                Skip the guide
               </a>
             </div>
 
@@ -141,7 +144,7 @@
               <noscript>
                 <p class="capability-body noscript-fallback">
                   JavaScript is disabled in this browser. Live WebMCP feature detection and
-                  JupyterLite's in-browser Python kernel require JavaScript; you can still read this
+                  JupyterLite's in-browser Python kernel require JavaScript. You can still read this
                   overview or install the extension locally via
                   <code>pip install jupyterlite-webmcp</code>.
                 </p>
@@ -156,20 +159,14 @@
                   </p>
                   <ul>
                     <li>
-                      <strong>Right now, in any modern browser:</strong> open
-                      <code>customer-analysis.ipynb</code>, run Python locally via Pyodide, and run
-                      the built-in deterministic example proposal through the exact same Propose/Deny
-                      diff review pipeline.
+                      <strong>In this sample</strong> a built-in example suggests an edit to
+                      <code>customer-analysis.ipynb</code>. The review controls are the same ones
+                      used for agent proposals.
                     </li>
                     <li>
-                      <strong>With a WebMCP browser agent:</strong> open this page in ChatGPT's
-                      in-app browser or Chromium with <em>Experimental Web Platform features</em>
-                      enabled at <code>chrome://flags</code>. The status bar switches to
-                      <code>WebMCP ready</code> and registers 22 tools.
-                    </li>
-                    <li>
-                      <strong>Zero hidden summoning:</strong> a page cannot wake or notify an agent.
-                      The status bar stays quiet until a tool is actually called.
+                      <strong>For live suggestions</strong> use a browser and agent that support
+                      WebMCP. Open the Agent panel and select Propose mode before asking for
+                      a cell update. The API alone cannot start an agent.
                     </li>
                   </ul>
                 </div>
@@ -258,10 +255,9 @@ print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
                         <code>visitors</code> (1,778 sessions including free tier).
                       </p>
                       <pre class="diff-block" aria-label="Unified diff preview"><code><span class="diff-ctx">  # Conversion against the funnel baseline</span><span class="diff-del">- conversion_rate = converted / visitors</span><span class="diff-add">+ conversion_rate = converted / eligible_sessions</span></code></pre>
-                      <div class="proposal-preview-actions" aria-hidden="true">
-                        <span class="mock-btn mock-accept">Accept</span>
-                        <span class="mock-input">Reason (optional)</span>
-                        <span class="mock-btn mock-deny">Deny</span>
+                      <div class="proposal-preview-actions">
+                        <button type="button" class="mock-btn mock-accept" data-preview="accepted">Preview Accept &amp; Run</button>
+                        <button type="button" class="mock-btn mock-deny" data-preview="denied">Preview Deny</button>
                       </div>
                     </div>
                   </div>
@@ -282,8 +278,8 @@ print(f"converted: {converted}")
 print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
                     <div class="output-preview output-preview-ok">
                       <div class="output-label">
-                        <span>Out [4] · Executed locally in Pyodide</span>
-                        <span class="mono">±2 changed</span>
+                        <span>Out [4] · Example output</span>
+                        <span class="mono">1 line changed</span>
                       </div>
                       <pre class="output-text"><code>converted: 36
 conversion rate: 2.9%</code></pre>
@@ -330,7 +326,7 @@ print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
             </div>
 
             <div class="stage-footer">
-              <span>Preview of the deterministic walkthrough — no API key required.</span>
+              <span>Interactive preview · Your notebook stays unchanged.</span>
               <a
                 class="stage-link"
                 href="./lab/index.html?path=customer-analysis.ipynb&webmcp_walkthrough=1"
@@ -346,11 +342,10 @@ print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
         <div class="shell">
           <div class="section-head">
             <span class="cell-index mono" aria-hidden="true">In [1]:</span>
-            <h2>Try the full review loop in your browser right now</h2>
+            <h2>From a proposed edit to a running notebook</h2>
             <p>
-              No account, no API key, no external model call. The built-in walkthrough stages a
-              real deterministic edit through the exact same review store, diff banner, source-hash
-              guard, and Pyodide kernel that a WebMCP browser agent uses.
+              The sample suggests one change locally. You can review and run it without an
+              agent, an account or an API key.
             </p>
           </div>
 
@@ -367,18 +362,18 @@ print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
               <div class="step-num mono" aria-hidden="true">02</div>
               <h3>Stage, inspect, deny or accept</h3>
               <p>
-                Click <strong>Stage example proposal</strong> in the Agent panel. Inspect the exact
-                <code>-/+</code> diff inline, try denying with a reason, edit the cell to verify
-                <code>STALE_CELL</code> protects your work, or accept the fix.
+                Choose <strong>Try proposal</strong> in the notebook bar or
+                <strong>Stage example proposal</strong> in the Agent panel. Compare the two
+                lines. Deny keeps your code. Accept applies the edit if the cell is unchanged.
               </p>
             </li>
             <li class="step-card">
               <div class="step-num mono" aria-hidden="true">03</div>
-              <h3>Run the cell on real Python</h3>
+              <h3>Run the sample in Python</h3>
               <p>
-                Execute the prerequisite cells and <code>conversion-rate</code> in Pyodide to
-                verify the output changes from <code>2.0%</code> to <code>2.9%</code>—same cell,
-                same kernel, standard <code>.ipynb</code> file.
+                Run repeats three setup cells and executes <code>conversion-rate</code>.
+                With the sample data, the result changes from <code>2.0%</code> to
+                <code>2.9%</code>. The first run downloads Python packages.
               </p>
             </li>
           </ol>
@@ -418,11 +413,11 @@ print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
             <article class="notebook-card">
               <div class="notebook-card-top">
                 <span class="notebook-pill notebook-pill-muted">Review exercise</span>
-                <span class="mono notebook-meta">16 cells</span>
+                <span class="mono notebook-meta">17 cells</span>
               </div>
               <h3 class="mono">needs-review.ipynb</h3>
               <p>
-                An active-accounts analysis with deliberate data and denominator mistakes—ideal for
+                An active-accounts analysis with a cohort mismatch. Try
                 review threads, cell locks, and testing an attached agent.
               </p>
               <a class="notebook-link" href="./lab/index.html?path=needs-review.ipynb">
@@ -486,16 +481,16 @@ print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
             <div class="fact-item">
               <dt>Inline Propose / Deny mode</dt>
               <dd>
-                Toggle Propose mode from the Agent panel or command palette. Cell updates pause in
-                an inline diff banner until you Accept or Deny with an optional reason.
+                Select Propose in the Agent panel to review updates to existing cells.
+                Other tools, including execution, still run immediately.
               </dd>
             </div>
             <div class="fact-item">
               <dt>Per-cell &amp; notebook access</dt>
               <dd>
                 Mark cells or whole notebooks <strong>Editable</strong>, <strong>Read-only</strong>,
-                or <strong>Hidden</strong>. Hidden cells and threads are omitted completely; no
-                WebMCP tool can change access.
+                or <strong>Hidden</strong>. These settings govern tool access.
+                They cannot isolate data in a shared Python kernel.
               </dd>
             </div>
             <div class="fact-item">
@@ -509,8 +504,8 @@ print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
             <div class="fact-item">
               <dt>22 structured WebMCP tools</dt>
               <dd>
-                Read live cells, selections, and outputs; focus expressions; run visible cells;
-                manage review threads; and export Markdown—with no arbitrary eval tool.
+                Read cells, run code, manage review threads and export Markdown. Only
+                connect an agent you trust with the notebook and its files.
               </dd>
             </div>
             <div class="fact-item">

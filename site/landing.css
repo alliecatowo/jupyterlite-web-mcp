@@ -256,6 +256,9 @@ pre code {
   color: var(--ink);
 }
 
+.header-actions .btn-compact { gap: 0; }
+.header-long { margin-left: 0.28em; }
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -718,6 +721,11 @@ pre code {
 }
 
 .mock-btn {
+  border: 0;
+  min-height: 38px;
+  cursor: pointer;
+  flex: 1 1 auto;
+  font-family: inherit;
   font-size: 0.76rem;
   font-weight: 600;
   padding: 4px 10px;
@@ -732,16 +740,6 @@ pre code {
 .mock-deny {
   background: var(--err);
   color: #fff;
-}
-
-.mock-input {
-  flex: 1 1 110px;
-  font-size: 0.75rem;
-  color: var(--ink-faint);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 4px 8px;
 }
 
 .output-preview {
@@ -1157,6 +1155,19 @@ pre code {
   .stage-tabs {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 420px) {
+  .header-long { display: none; }
+  .hero h1 { font-size: clamp(1.75rem, 8vw, 2rem); }
+  .hero-lede { line-height: 1.5; font-size: 1rem; }
+  .capability-body { overflow-wrap: anywhere; }
+  .hero-grid, .install-grid { grid-template-columns: minmax(0, 1fr); }
+  .diff-block span, .output-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 360px) {
+  .brand-mark { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

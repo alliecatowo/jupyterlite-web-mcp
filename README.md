@@ -13,7 +13,7 @@ API keys. Selected as one of the
 [10 winners of the OpenAI WebMCP Challenge](https://webmcp.devpost.com/project-gallery)
 ([project page](https://devpost.com/software/jupyterlite-webmcp)).
 
-**[Try the live demo](https://jupyterlite-web-mcp.vercel.app/lab/index.html)** ·
+**[Try the live demo](https://jupyterlite-web-mcp.vercel.app/)** ·
 [Docs](https://alliecatowo.github.io/jupyterlite-web-mcp/) ·
 [60-second walkthrough](#try-it-in-60-seconds) ·
 [Install](#install) ·
@@ -51,9 +51,15 @@ API keys. Selected as one of the
 
 > **A portable semantic interface to a browser-native computational workspace.**
 
-**Live demo: <https://jupyterlite-web-mcp.vercel.app/lab/index.html>**
+**Live demo: <https://jupyterlite-web-mcp.vercel.app/>**
 No sign-in, no server, no configuration — the notebooks, the files and the
 Python kernel all run in your browser tab.
+
+Choose **Try the sample notebook** and then **Try proposal**. The example
+suggests a one-line change locally. Deny leaves the original cell intact.
+Accept applies the edit. Run the sample to repeat setup and calculate the
+new rate in Pyodide. No browser agent or API key is required. See the
+[quickstart](docs/quickstart.md) for keyboard controls and recovery.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Test](https://github.com/alliecatowo/jupyterlite-web-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/alliecatowo/jupyterlite-web-mcp/actions/workflows/test.yml)
@@ -74,7 +80,7 @@ the same outputs, the same review threads.
 > **Project status.** Early (0.x): installable from PyPI, but the tool
 > surface may still change between minor versions. See the
 > [changelog](CHANGELOG.md),
-> [try the demo](https://jupyterlite-web-mcp.vercel.app/lab/index.html), and
+> [try the demo](https://jupyterlite-web-mcp.vercel.app/), and
 > **[open an issue](https://github.com/alliecatowo/jupyterlite-web-mcp/issues/new)**
 > for bugs, ideas, integrations, or anything you'd like to see supported.
 

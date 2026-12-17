@@ -201,22 +201,21 @@ export class WebMcpPanel extends ReactWidget {
 
         <div className="jp-webmcp-modeCard">
           <div className="jp-webmcp-modeRow">
-            <button
-              type="button"
-              aria-pressed={this._propose.mode === 'propose'}
-              className={
-                'jp-webmcp-btn jp-webmcp-modeToggle' +
-                (this._propose.mode === 'propose' ? ' jp-mod-selected' : '')
-              }
-              title={
-                this._propose.mode === 'propose'
-                  ? 'Propose mode: agent edits to existing cells wait for you to accept or deny them inline; other tool calls apply immediately. Click to switch to Direct mode.'
-                  : 'Direct mode: mutating tool calls apply immediately. Click to switch to Propose mode.'
-              }
-              onClick={() => this._propose.toggleMode()}
-            >
-              {this._propose.mode === 'propose' ? 'Propose mode' : 'Direct mode'}
-            </button>
+            <div role="group" aria-label="Cell update mode" className="jp-webmcp-modeChoices">
+              {(['direct', 'propose'] as const).map(mode => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-label={mode === 'propose' ? 'Propose mode' : 'Direct mode'}
+                  aria-pressed={this._propose.mode === mode}
+                  className={'jp-webmcp-btn jp-webmcp-modeToggle' +
+                    (this._propose.mode === mode ? ' jp-mod-selected' : '')}
+                  onClick={() => this._propose.setMode(mode)}
+                >
+                  {mode === 'propose' ? 'Propose' : 'Direct'}
+                </button>
+              ))}
+            </div>
             {pendingCount > 0 ? (
               <span className="jp-webmcp-pill jp-webmcp-pill-pending">
                 {pendingCount} pending
@@ -225,8 +224,8 @@ export class WebMcpPanel extends ReactWidget {
           </div>
           <div className="jp-webmcp-modeHint">
             {this._propose.mode === 'propose'
-              ? 'Cell updates wait for your inline Accept or Deny.'
-              : 'Cell updates apply immediately (still guarded by sourceHash).'}
+              ? 'Review cell updates inline. Other tools still run immediately.'
+              : 'Cell updates apply immediately. Select Propose mode to review them first.'}
           </div>
         </div>
 
@@ -288,8 +287,8 @@ export class WebMcpPanel extends ReactWidget {
             </span>
           </div>
           <p className="jp-webmcp-card-copy">
-            This page could not publish its WebMCP tools: <code>{state.registrationError}</code>.
-            Local notebook editing, comments, access rules, and Pyodide execution still work.
+            Registration stopped after {state.toolCount} tools. <code>{state.registrationError}</code>
+            {' '}The local example still works without an agent.
           </p>
         </section>
       );
@@ -327,16 +326,14 @@ export class WebMcpPanel extends ReactWidget {
           </span>
         </div>
         <p className="jp-webmcp-card-copy">
-          This browser does not expose <code>document.modelContext</code>, so no external agent can
-          connect. Python (Pyodide), comments, access locks, and the local proposal walkthrough
-          below all run right here without an API key.
+          Try a built-in proposal and run Python here without an API key. This browser
+          cannot connect to a WebMCP agent.
         </p>
         <details className="jp-webmcp-details">
           <summary>How to connect an agent</summary>
           <p className="jp-webmcp-details-copy">
-            Open this site in ChatGPT's in-app browser, or in Chromium with{' '}
-            <em>Experimental Web Platform features</em> enabled at <code>chrome://flags</code>. You
-            can also install locally with <code>pip install jupyterlite-webmcp</code>.
+            Use a browser and agent that support <code>document.modelContext</code>.
+            Once the tools register, ask your agent to suggest a cell update in Propose mode.
           </p>
         </details>
       </section>
@@ -381,17 +378,14 @@ export class WebMcpPanel extends ReactWidget {
       primaryLabel = 'Running in Pyodide…';
       primaryDisabled = true;
     } else if (wt.phase === 'blocked') {
-      primaryLabel = 'Open Access rules';
-      primaryAction = () => {
-        this.activateTab('access');
-      };
+      primaryLabel = 'Retry proposal';
     } else if (wt.phase === 'executed') {
-      primaryLabel = 'Re-run cell';
+      primaryLabel = 'Run setup and conversion again';
       primaryAction = () => {
         void controller.runVerifiedCells();
       };
     } else if (wt.phase === 'accepted' || match.kind === 'already-applied') {
-      primaryLabel = 'Run cell in Pyodide';
+      primaryLabel = 'Run setup and conversion';
       primaryAction = () => {
         void controller.runVerifiedCells();
       };
@@ -409,7 +403,7 @@ export class WebMcpPanel extends ReactWidget {
           <div>
             <div className="jp-webmcp-walkthrough-title">Try proposal review</div>
             <div className="jp-webmcp-walkthrough-sub">
-              Deterministic browser-only example · no API key
+              Local example · no API key
             </div>
           </div>
           <button
@@ -465,7 +459,7 @@ export class WebMcpPanel extends ReactWidget {
                   ? 'Open customer-analysis.ipynb to stage a deterministic diff against conversion-rate through the real Propose/Deny review banner.'
                   : match.kind === 'customized'
                     ? match.message
-                    : 'Stages a real diff on conversion-rate via proposeUpdateCell. Inspect the diff, try denying with a reason, or accept and run it in Pyodide.'}
+                    : 'Compare two ways to calculate conversion. Deny the change or accept it and run the updated cell.'}
               </p>
             )}
 
@@ -479,6 +473,11 @@ export class WebMcpPanel extends ReactWidget {
                 {primaryLabel}
               </button>
 
+              {wt.phase === 'blocked' && (
+                <button type="button" className="jp-webmcp-btn" onClick={() => this.activateTab('access')}>
+                  Open Access rules
+                </button>
+              )}
               {followUp && wt.phase !== 'pending' && wt.phase !== 'running' ? (
                 <button
                   type="button"

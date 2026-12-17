@@ -39,11 +39,17 @@ export class WebMCPRegistry {
 
   /** Whether this browser exposes the WebMCP imperative API. */
   static isAvailable(): boolean {
-    return (
-      typeof document !== 'undefined' &&
-      !!document.modelContext &&
-      typeof document.modelContext.registerTool === 'function'
-    );
+    return !!this._context();
+  }
+
+  private static _context() {
+    try {
+      const context = typeof document === 'undefined' ? null : document.modelContext;
+      return context && typeof context.registerTool === 'function' ? context : null;
+    } catch {
+      // A restricted browser may expose a getter but deny access to it.
+      return null;
+    }
   }
 
   /**
@@ -56,7 +62,8 @@ export class WebMCPRegistry {
     }
     this._registered = true;
 
-    if (!WebMCPRegistry.isAvailable()) {
+    const modelContext = WebMCPRegistry._context();
+    if (!modelContext) {
       this._update({
         available: false,
         toolCount: 0,
@@ -66,7 +73,6 @@ export class WebMCPRegistry {
       return;
     }
 
-    const modelContext = document.modelContext!;
     const registered: string[] = [];
     let registrationError: string | undefined;
 
@@ -84,7 +90,7 @@ export class WebMCPRegistry {
         registered.push(tool.name);
       } catch (error) {
         registrationError =
-          error instanceof Error ? error.message : String(error);
+          (error instanceof Error ? error.message : String(error)) || 'Registration failed';
         break;
       }
     }
