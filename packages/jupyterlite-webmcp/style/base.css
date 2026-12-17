@@ -623,11 +623,14 @@ body[data-jp-theme-light='false'] {
 }
 
 .jp-webmcp-btn:focus-visible,
-.jp-webmcp-thread:focus-visible,
+.jp-webmcp-thread-header:focus-visible,
 .jp-webmcp-activity-row:focus-visible,
-.jp-webmcp-accessRow:focus-visible,
+.jp-webmcp-accessJump:focus-visible,
 .jp-webmcp-StatusItem:focus-visible,
+.jp-webmcp-StatusPopup:focus-visible,
+.jp-webmcp-proposal:focus-visible,
 .jp-webmcp-proposal-reason:focus-visible,
+.jp-webmcp-details summary:focus-visible,
 .jp-webmcp-notebookAccess-select:focus-visible,
 .jp-webmcp-diffToggle:focus-visible,
 .jp-webmcp-outputProvenance:focus-visible {
@@ -683,7 +686,6 @@ body[data-jp-theme-light='false'] {
   border-radius: var(--jp-webmcp-radius-md);
   padding: 9px 10px;
   margin: 0;
-  cursor: pointer;
 }
 
 .jp-webmcp-thread:hover {
@@ -694,6 +696,20 @@ body[data-jp-theme-light='false'] {
   font-weight: 600;
   font-size: var(--jp-ui-font-size0, 11.5px);
   margin-bottom: 4px;
+}
+
+button.jp-webmcp-thread-header {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  font-size: var(--jp-ui-font-size0, 11.5px);
+  text-align: left;
+  cursor: pointer;
 }
 
 .jp-webmcp-anchorText {
@@ -797,6 +813,20 @@ body[data-jp-theme-light='false'] {
   border: 1px solid var(--jp-webmcp-border);
   border-left: 3px solid transparent;
   border-radius: var(--jp-webmcp-radius-sm);
+}
+
+.jp-webmcp-accessJump {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -885,7 +915,7 @@ body[data-jp-theme-light='false'] {
 
 .jp-webmcp-StatusPopup {
   box-sizing: border-box;
-  min-width: 260px;
+  min-width: min(260px, calc(100vw - 16px));
   max-width: min(390px, calc(100vw - 16px));
   max-height: min(65vh, 460px);
   overflow-y: auto;
@@ -1228,6 +1258,8 @@ body[data-jp-theme-light='false'] {
  * ========================================================================= */
 .jp-webmcp-proposal {
   box-sizing: border-box;
+  container-type: inline-size;
+  container-name: webmcp-proposal;
   border: 1px solid color-mix(in srgb, var(--jp-webmcp-agent-color) 55%, var(--jp-webmcp-border));
   border-left: 4px solid var(--jp-webmcp-agent-color);
   border-radius: var(--jp-webmcp-radius-md);
@@ -1463,6 +1495,58 @@ body[data-jp-theme-light='false'] {
 /* =========================================================================
  * Responsive phone & compact viewport layouts
  * ========================================================================= */
+@media (max-width: 1024px) {
+  .jp-webmcp-proposal {
+    margin: 8px 8px 10px 12px;
+    max-width: calc(100% - 20px);
+  }
+}
+
+@container webmcp-proposal (max-width: 460px) {
+  .jp-webmcp-proposal-diff {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  .jp-webmcp-proposal-diff .jp-webmcp-diffLine {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  .jp-webmcp-proposal-example .jp-webmcp-diffLine-context {
+    display: none;
+  }
+
+  .jp-webmcp-proposal-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .jp-webmcp-proposal-accept {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .jp-webmcp-proposal-deny {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .jp-webmcp-proposal-reason {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+}
+
 @media (max-width: 768px) {
   .jp-webmcp-proposal {
     margin: 8px 6px 10px;
@@ -1499,9 +1583,19 @@ body[data-jp-theme-light='false'] {
     gap: 6px;
   }
 
+  .jp-webmcp-proposal-accept {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .jp-webmcp-proposal-deny {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
   .jp-webmcp-proposal-reason {
     grid-column: 1 / -1;
-    grid-row: 1;
+    grid-row: 2;
     min-width: 0;
     width: 100%;
     font-size: 16px;
@@ -1557,13 +1651,14 @@ body[data-jp-theme-light='false'] {
 @media (max-width: 640px) {
   /*
    * On phones, give the expanded Agent sidebar the full inner split-panel
-   * width (viewport minus the left and right 34px icon rails) using Lumino's
-   * own min-width negotiation, so the notebook is never squeezed into a narrow
-   * illegible sliver beside it. Collapsing via Close or a walkthrough action
-   * immediately restores the full-width notebook.
+   * width (viewport minus left/right 33px icon rails, 10px dock padding,
+   * and 4px borders/handles = 80px) using Lumino's own min-width negotiation,
+   * so the notebook is never squeezed into a narrow illegible sliver beside it
+   * and document width never overflows. Collapsing via Close or a walkthrough
+   * action immediately restores the full-width notebook.
    */
   #jp-right-stack > .jp-webmcp-Panel {
-    min-width: calc(100vw - 68px) !important;
+    min-width: calc(100vw - 80px) !important;
   }
 }
 

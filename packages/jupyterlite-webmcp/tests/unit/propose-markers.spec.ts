@@ -22,11 +22,50 @@ class FakeElement {
   type = '';
   placeholder = '';
   maxLength = -1;
+  tabIndex = 0;
   onclick: (() => void) | null = null;
   children: FakeElement[] = [];
   parentElement: FakeElement | null = null;
+  focusCalls = 0;
+  private _listeners = new Map<string, Array<(event: any) => void>>();
   setAttribute(): void {
     // Attributes are not inspected by these tests.
+  }
+  addEventListener(type: string, listener: (event: any) => void): void {
+    const list = this._listeners.get(type) ?? [];
+    list.push(listener);
+    this._listeners.set(type, list);
+  }
+  dispatchKeyDown(key: string): {
+    defaultPrevented: boolean;
+    propagationStopped: boolean;
+  } {
+    let defaultPrevented = false;
+    let propagationStopped = false;
+    const event = {
+      key,
+      preventDefault: () => {
+        defaultPrevented = true;
+      },
+      stopPropagation: () => {
+        propagationStopped = true;
+      }
+    };
+    for (const listener of this._listeners.get('keydown') ?? []) {
+      listener(event);
+    }
+    return { defaultPrevented, propagationStopped };
+  }
+  focus(): void {
+    this.focusCalls += 1;
+    (globalThis as any).document.activeElement = this;
+  }
+  blur(): void {
+    if ((globalThis as any).document.activeElement === this) {
+      (globalThis as any).document.activeElement = (
+        globalThis as any
+      ).document.body;
+    }
   }
   appendChild(child: FakeElement): FakeElement {
     child.remove();
@@ -35,6 +74,10 @@ class FakeElement {
     return child;
   }
   remove(): void {
+    const doc = (globalThis as any).document;
+    if (doc?.activeElement && this.contains(doc.activeElement)) {
+      doc.activeElement = doc.body ?? null;
+    }
     const parent = this.parentElement;
     if (parent) {
       parent.children.splice(parent.children.indexOf(this), 1);
@@ -97,13 +140,14 @@ class FakeWidget {
 class FakeView extends FakePanel {
   constructor(path: string, cells: FakeCell[]) {
     super(path, cells);
-    this.content = { widgets: cells.map(c => new FakeWidget(c)) };
+    const widgets = cells.map(c => new FakeWidget(c));
+    this.content = { widgets, activeCell: widgets[0] ?? null };
     // Connected before ProposalMarkers is created, so (as in JupyterLab,
     // where the notebook widget connects first) widgets are already synced
     // when the markers react to the same change.
     this.cells.changed.connect(() => this._sync());
   }
-  content: { widgets: FakeWidget[] };
+  content: { widgets: FakeWidget[]; activeCell: FakeWidget | null };
   widgetFor(id: string): FakeWidget {
     return this.content.widgets.find(w => w.model.id === id)!;
   }
@@ -156,9 +200,17 @@ describe('ProposalMarkers', () => {
   let saved: unknown;
   beforeAll(() => {
     saved = (globalThis as any).document;
+    const body = new FakeElement('body');
     (globalThis as any).document = {
+      body,
+      activeElement: body,
       createElement: (tag: string) => new FakeElement(tag)
     };
+  });
+  beforeEach(() => {
+    (globalThis as any).document.activeElement = (
+      globalThis as any
+    ).document.body;
   });
   afterAll(() => {
     (globalThis as any).document = saved;
@@ -276,6 +328,84 @@ describe('ProposalMarkers', () => {
     store.propose({ notebookPath: 'nb.ipynb', cellId: 'c1' }, params());
     markers.dispose();
     expect(bannerIn(view.widgetFor('c1'))).toBeNull();
+  });
+
+  it('returns focus from the deny-reason input to the proposal banner on Escape instead of document.body', async () => {
+    const { store, view, markers } = await setup();
+    store.propose({ notebookPath: 'nb.ipynb', cellId: 'c2' }, params());
+    const banner = bannerIn(view.widgetFor('c2'))!;
+    const input = banner.querySelector('.jp-webmcp-proposal-reason')!;
+
+    expect(banner.tabIndex).toBe(-1);
+    input.focus();
+    expect((globalThis as any).document.activeElement).toBe(input);
+
+    const keyResult = input.dispatchKeyDown('Escape');
+    expect(keyResult.defaultPrevented).toBe(true);
+    expect(keyResult.propagationStopped).toBe(true);
+    expect((globalThis as any).document.activeElement).toBe(banner);
+    expect((globalThis as any).document.activeElement).not.toBe(
+      (globalThis as any).document.body
+    );
+    markers.dispose();
+  });
+
+  it('restores focus to the active cell node when a focused proposal banner is removed', async () => {
+    const { store, view, markers } = await setup();
+    const { decision } = store.propose(
+      { notebookPath: 'nb.ipynb', cellId: 'c2' },
+      params()
+    );
+    const cellWidget = view.widgetFor('c2');
+    view.content.activeCell = cellWidget;
+    const banner = bannerIn(cellWidget)!;
+    const accept = button(banner, 'jp-webmcp-proposal-accept');
+
+    accept.focus();
+    expect((globalThis as any).document.activeElement).toBe(accept);
+
+    accept.click();
+    await expect(decision).resolves.toEqual({ status: 'accepted' });
+    expect(bannerIn(cellWidget)).toBeNull();
+    expect((globalThis as any).document.activeElement).toBe(cellWidget.node);
+    expect((globalThis as any).document.activeElement).not.toBe(
+      (globalThis as any).document.body
+    );
+    markers.dispose();
+  });
+
+  it('falls back to the removed banner parent cell node when activeCell is null, and never steals focus from unrelated elements', async () => {
+    const { store, view, markers } = await setup();
+    const first = store.propose(
+      { notebookPath: 'nb.ipynb', cellId: 'c2' },
+      params()
+    );
+    const cellWidget = view.widgetFor('c2');
+    view.content.activeCell = null;
+    const banner = bannerIn(cellWidget)!;
+    const deny = button(banner, 'jp-webmcp-proposal-deny');
+
+    deny.focus();
+    deny.click();
+    await expect(first.decision).resolves.toEqual({
+      status: 'denied',
+      reason: undefined
+    });
+    expect((globalThis as any).document.activeElement).toBe(cellWidget.node);
+
+    // An external abort while the user is focused in another cell must not steal focus.
+    const abortController = new AbortController();
+    const second = store.propose(
+      { notebookPath: 'nb.ipynb', cellId: 'c1' },
+      params(),
+      abortController.signal
+    );
+    const otherEditor = new FakeElement('div');
+    otherEditor.focus();
+    abortController.abort();
+    await expect(second.decision).rejects.toThrow();
+    expect((globalThis as any).document.activeElement).toBe(otherEditor);
+    markers.dispose();
   });
 });
 

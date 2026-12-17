@@ -31,7 +31,7 @@ import {
   IWebMCPRegistry
 } from './tokens';
 import { AskAboutCommandIDs, AskAboutOutputAffordance, registerAskAboutCommands } from './ui/askAbout';
-import { WebMcpPanel } from './ui/panel';
+import { PanelTab, WebMcpPanel } from './ui/panel';
 import { WebMCPStatus } from './ui/status';
 import { activateRestoredMainWidget } from './jupyter/restored';
 import { WalkthroughRibbonHost } from './walkthrough/banner';
@@ -223,14 +223,29 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
       restorer.add(panel, 'jupyterlite-webmcp-panel');
     }
 
-    const openPanel = (tab?: 'activity' | 'comments' | 'access'): void => {
+    const openPanel = (
+      tab?: PanelTab,
+      options?: { focus?: boolean }
+    ): void => {
+      const shouldFocus = options?.focus !== false;
       if (tab) {
         panel.activateTab(tab);
+      }
+      if (shouldFocus) {
+        const active =
+          typeof document !== 'undefined' &&
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+        panel.requestFocus(active, tab);
       }
       if (isCompactViewport()) {
         shell.collapseLeft?.();
       }
       app.shell.activateById(panel.id);
+      if (shouldFocus && panel.isAttached && panel.isVisible) {
+        panel.activate();
+      }
     };
 
     app.commands.addCommand(WalkthroughCommandIDs.openAgentPanel, {
@@ -314,7 +329,7 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
             activateRestoredMainWidget(app.shell, tracker);
             // Before this point the Agent panel would offer Open sample
             // instead of Stage proposal, despite the pending URL activation.
-            openPanel('activity');
+            openPanel('activity', { focus: false });
           }
         }, () => {
           app.commands.commandExecuted.disconnect(onCommand);
@@ -420,7 +435,7 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
         activateAfterRestore();
       } else {
         activateAfterRestore();
-        openPanel('activity');
+        openPanel('activity', { focus: false });
       }
     });
   }

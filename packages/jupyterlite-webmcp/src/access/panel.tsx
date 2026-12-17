@@ -10,7 +10,7 @@ import { INotebookTracker, NotebookPanel } from '@jupyterlab/notebook';
 import * as React from 'react';
 
 import { revealCell } from '../jupyter/focus';
-import { IMetadataCell, setCellAccess } from './guard';
+import { cellAccess, IMetadataCell, setCellAccess } from './guard';
 import { accessLabel, accessShortLabel, nextAccess } from './model';
 import {
   notebookAccessLabel,
@@ -29,18 +29,23 @@ export interface IAccessSectionProps {
   overview: AccessOverview;
 }
 
-function renderRow(panel: NotebookPanel, row: IAccessRow): JSX.Element {
+/** Renders one per-cell row in the Access section. */
+export function renderAccessRow(
+  panel: NotebookPanel,
+  row: IAccessRow,
+  onChanged?: () => void
+): JSX.Element {
   const jump = (): void => {
     void revealCell(panel, row.index).catch(() => undefined);
   };
-  const cycle = (event: React.MouseEvent): void => {
-    event.stopPropagation();
+  const cycle = (): void => {
     try {
       const cell = panel.context.model.cells.get(row.index) as unknown as IMetadataCell;
-      setCellAccess(cell, nextAccess(row.access));
+      setCellAccess(cell, nextAccess(cellAccess(cell)));
     } catch (err) {
       console.warn('[jupyterlite-webmcp]', err);
     }
+    onChanged?.();
   };
   return (
     <div
@@ -48,26 +53,24 @@ function renderRow(panel: NotebookPanel, row: IAccessRow): JSX.Element {
       className={
         'jp-webmcp-accessRow' + (row.access === 'write' ? '' : ` jp-webmcp-accessRow-${row.access}`)
       }
-      role="button"
-      tabIndex={0}
-      onClick={jump}
-      onKeyDown={event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          jump();
-        }
-      }}
       title={accessLabel(row.access)}
     >
-      <span className="jp-webmcp-accessIndex">{row.index + 1}</span>
-      <span className="jp-webmcp-accessLabel">{row.label}</span>
-      {row.lastHistory ? (
-        <span className="jp-webmcp-accessHistory">
-          {(row.lastHistory.actor === 'agent' ? 'Agent' : 'You') +
-            ' · ' +
-            new Date(row.lastHistory.at).toLocaleDateString()}
-        </span>
-      ) : null}
+      <button
+        type="button"
+        className="jp-webmcp-accessJump"
+        aria-label={`Jump to cell ${row.index + 1}: ${row.label}`}
+        onClick={jump}
+      >
+        <span className="jp-webmcp-accessIndex">{row.index + 1}</span>
+        <span className="jp-webmcp-accessLabel">{row.label}</span>
+        {row.lastHistory ? (
+          <span className="jp-webmcp-accessHistory">
+            {(row.lastHistory.actor === 'agent' ? 'Agent' : 'You') +
+              ' · ' +
+              new Date(row.lastHistory.at).toLocaleDateString()}
+          </span>
+        ) : null}
+      </button>
       <button
         type="button"
         className="jp-webmcp-btn jp-webmcp-accessToggle"
@@ -151,7 +154,9 @@ export function AccessSection(props: IAccessSectionProps): JSX.Element {
       {rows.length === 0 ? (
         <div className="jp-webmcp-empty">This notebook has no cells.</div>
       ) : (
-        <div className="jp-webmcp-accessList">{rows.map(row => renderRow(panel, row))}</div>
+        <div className="jp-webmcp-accessList">
+          {rows.map(row => renderAccessRow(panel, row, bump))}
+        </div>
       )}
     </div>
   );

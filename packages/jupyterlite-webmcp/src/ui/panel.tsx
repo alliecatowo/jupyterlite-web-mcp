@@ -14,6 +14,7 @@ import { AccessOverview } from '../access/overview';
 import { AccessSection } from '../access/panel';
 import { ActivityLog } from '../activity/model';
 import { ActivitySection } from '../activity/panel';
+import { activateRestoredMainWidget } from '../jupyter/restored';
 import { ProposeStore } from '../propose/store';
 import { CommentsFilter, CommentsSection } from '../review/panel';
 import { ReviewStore } from '../review/storage';
@@ -79,6 +80,7 @@ export class WebMcpPanel extends ReactWidget {
 
     this.id = 'jupyterlite-webmcp-panel';
     this.addClass('jp-webmcp-Panel');
+    this.node.tabIndex = -1;
     this.title.caption = 'Agent';
     this.title.label = '';
     this.title.icon = panelIcon;
@@ -98,10 +100,43 @@ export class WebMcpPanel extends ReactWidget {
     this.update();
   }
 
+  /**
+   * Requests one-shot keyboard focus inside the panel on its next activation,
+   * remembering an external opener so Close can return focus cleanly.
+   */
+  requestFocus(returnTo?: HTMLElement | null, targetTab?: PanelTab): void {
+    if (!returnTo || !this.node.contains(returnTo)) {
+      this._returnFocusTarget =
+        returnTo &&
+        (typeof document === 'undefined' || returnTo !== document.body) &&
+        typeof returnTo.focus === 'function'
+          ? returnTo
+          : null;
+    }
+    this._focusOnActivate = true;
+    this._pendingFocusTab = targetTab ?? null;
+  }
+
+  protected onActivateRequest(
+    msg: Parameters<ReactWidget['onActivateRequest']>[0]
+  ): void {
+    super.onActivateRequest(msg);
+    if (!this._focusOnActivate) {
+      return;
+    }
+    this._focusOnActivate = false;
+    const targetTab = this._pendingFocusTab ?? this._tab;
+    this._pendingFocusTab = null;
+    this._focusPanelControl(targetTab);
+  }
+
   dispose(): void {
     if (this.isDisposed) {
       return;
     }
+    this._returnFocusTarget = null;
+    this._focusOnActivate = false;
+    this._pendingFocusTab = null;
     Signal.disconnectReceiver(this);
     super.dispose();
   }
@@ -124,10 +159,128 @@ export class WebMcpPanel extends ReactWidget {
     this.update();
   };
 
+  private _focusPanelControl(targetTab: PanelTab): void {
+    const pick = (): HTMLElement | null => {
+      const tabButton = this.node.querySelector<HTMLElement>(
+        `#jp-webmcp-tab-${targetTab}`
+      );
+      if (tabButton && !tabButton.closest?.('.lm-mod-hidden')) {
+        return tabButton;
+      }
+      const closeButton = this.node.querySelector<HTMLElement>(
+        '.jp-webmcp-panelClose'
+      );
+      if (closeButton && !closeButton.closest?.('.lm-mod-hidden')) {
+        return closeButton;
+      }
+      return null;
+    };
+
+    const immediate = pick();
+    if (immediate) {
+      immediate.focus({ preventScroll: true });
+      return;
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (this.isDisposed || this.isHidden) {
+          return;
+        }
+        const deferred = pick() ?? this.node;
+        deferred.focus({ preventScroll: true });
+      });
+    } else {
+      this.node.focus({ preventScroll: true });
+    }
+  }
+
+  private _isVisibleExternalTarget(el: HTMLElement | null): el is HTMLElement {
+    if (!el || el.hidden || el.isConnected === false || this.node.contains(el)) {
+      return false;
+    }
+    if (
+      typeof el.closest === 'function' &&
+      el.closest('.lm-mod-hidden, [hidden]')
+    ) {
+      return false;
+    }
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.getComputedStyle === 'function'
+    ) {
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') {
+        return false;
+      }
+    }
+    if (
+      typeof el.getClientRects === 'function' &&
+      el.getClientRects().length === 0
+    ) {
+      return false;
+    }
+    return typeof el.focus === 'function';
+  }
+
   private _collapseSidebar = (): void => {
+    const savedTarget = this._returnFocusTarget;
+    this._returnFocusTarget = null;
     try {
-      const shell = this._app.shell as { collapseRight?: () => void };
+      const shell = this._app.shell as JupyterFrontEnd.IShell & {
+        collapseRight?: () => void;
+      };
       shell.collapseRight?.();
+
+      if (typeof document === 'undefined') {
+        return;
+      }
+      const active = document.activeElement;
+      const needsRestore =
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        this.node.contains(active) ||
+        Boolean(
+          typeof (active as HTMLElement).closest === 'function' &&
+            (active as HTMLElement).closest('.lm-mod-hidden')
+        );
+      if (!needsRestore) {
+        return;
+      }
+
+      if (this._isVisibleExternalTarget(savedTarget)) {
+        savedTarget.focus({ preventScroll: true });
+        return;
+      }
+
+      const ribbonPanelBtn = document.querySelector<HTMLElement>(
+        '.jp-webmcp-ribbon-panel'
+      );
+      if (this._isVisibleExternalTarget(ribbonPanelBtn)) {
+        ribbonPanelBtn.focus({ preventScroll: true });
+        return;
+      }
+
+      const current = this._tracker.currentWidget;
+      if (current && !current.isDisposed && current.isAttached && current.isVisible) {
+        shell.activateById(current.id);
+        const cellTarget =
+          current.content?.activeCell?.node ?? current.content?.node ?? current.node;
+        if (cellTarget && typeof cellTarget.focus === 'function') {
+          cellTarget.focus({ preventScroll: true });
+        }
+        return;
+      }
+
+      const rightAgentTab = document.querySelector<HTMLElement>(
+        `.jp-SideBar.jp-mod-right .lm-TabBar-tab[data-id="${this.id}"]`
+      );
+      if (this._isVisibleExternalTarget(rightAgentTab)) {
+        rightAgentTab.focus({ preventScroll: true });
+        return;
+      }
+
+      activateRestoredMainWidget(this._app.shell, this._tracker);
     } catch {
       // Presentation only.
     }
@@ -527,6 +680,9 @@ export class WebMcpPanel extends ReactWidget {
   private _tab: PanelTab = 'activity';
   private _filter: CommentsFilter = 'open';
   private _walkthroughExpanded = true;
+  private _returnFocusTarget: HTMLElement | null = null;
+  private _focusOnActivate = false;
+  private _pendingFocusTab: PanelTab | null = null;
   private _app: JupyterFrontEnd;
   private _tracker: INotebookTracker;
   private _store: ReviewStore;

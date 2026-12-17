@@ -81,6 +81,34 @@ function rawOutputs(model: ICodeCellModel): unknown[] {
   return json.outputs ?? [];
 }
 
+function isVisibleActionElement(el: HTMLElement | null): el is HTMLElement {
+  if (!el || el.hidden || el.isConnected === false) {
+    return false;
+  }
+  if (
+    typeof el.closest === 'function' &&
+    el.closest('.lm-mod-hidden, [hidden]')
+  ) {
+    return false;
+  }
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.getComputedStyle === 'function'
+  ) {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') {
+      return false;
+    }
+  }
+  if (
+    typeof el.getClientRects === 'function' &&
+    el.getClientRects().length === 0
+  ) {
+    return false;
+  }
+  return typeof el.focus === 'function';
+}
+
 function firstErrorOutput(
   outputs: unknown[]
 ): { ename: string; evalue: string } | null {
@@ -888,10 +916,72 @@ export class WalkthroughController implements IDisposable {
     if (this._isDisposed) {
       return;
     }
+    const activeId = this._state.activeProposalId;
+    const panel = this._env.tracker.currentWidget;
+    const activeLeft =
+      this._state.phase === 'pending' &&
+      activeId !== null &&
+      !this._propose.pending.some(p => p.id === activeId);
     if (!this._syncPendingProposal()) {
       this._changed.emit();
     }
+    if (
+      activeLeft &&
+      panel &&
+      !panel.isDisposed &&
+      this._shouldRestoreFocusFromProposal(panel)
+    ) {
+      this._focusNextAction(panel);
+    }
   };
+
+  private _shouldRestoreFocusFromProposal(panel: NotebookPanel): boolean {
+    if (typeof document === 'undefined') {
+      return false;
+    }
+    const active = document.activeElement;
+    if (!active || active === document.body) {
+      return true;
+    }
+    if (typeof (active as HTMLElement).closest === 'function') {
+      const banner = (active as HTMLElement).closest('.jp-webmcp-proposal');
+      if (banner) {
+        return (
+          !panel.node ||
+          typeof panel.node.contains !== 'function' ||
+          panel.node.contains(banner)
+        );
+      }
+      return false;
+    }
+    const proposal = panel.node?.querySelector<HTMLElement>(
+      '.jp-webmcp-proposal'
+    );
+    return Boolean(
+      proposal &&
+        typeof proposal.contains === 'function' &&
+        proposal.contains(active)
+    );
+  }
+
+  private _focusNextAction(panel: NotebookPanel): boolean {
+    const candidates: Array<HTMLElement | null> = [
+      panel.node?.querySelector<HTMLElement>(
+        '.jp-webmcp-ribbon-actions .jp-webmcp-btn-primary'
+      ) ?? null,
+      typeof document !== 'undefined'
+        ? document.querySelector<HTMLElement>('.jp-webmcp-walkthrough-primary')
+        : null,
+      panel.node?.querySelector<HTMLElement>('.jp-webmcp-ribbon-show') ?? null
+    ];
+    for (const candidate of candidates) {
+      if (isVisibleActionElement(candidate)) {
+        candidate.focus({ preventScroll: true });
+        return true;
+      }
+    }
+    return false;
+  }
 
   private _syncPendingProposal(cellNode?: HTMLElement): boolean {
     const panel = this._env.tracker.currentWidget;
@@ -961,30 +1051,26 @@ export class WalkthroughController implements IDisposable {
       patch.activeProposalId === null &&
       patch.phase !== 'idle';
     this._state = { ...this._state, ...patch };
-    if (panel && decided && typeof requestAnimationFrame === 'function') {
-      // Removing the focused inline banner sends keyboard focus to the body.
-      // Return to the next action without stealing focus from a live editor.
-      requestAnimationFrame(() => {
-        if (
-          !this._isCurrentNotebook(panel, selection) ||
-          this._state.activeProposalId ||
-          document.activeElement !== document.body
-        ) {
-          return;
-        }
-        const next = panel.node.querySelector<HTMLElement>(
-          '.jp-webmcp-ribbon-actions .jp-webmcp-btn-primary, .jp-webmcp-ribbon-show'
-        );
-        const fallback = document.querySelector<HTMLElement>(
-          '.jp-webmcp-walkthrough-primary'
-        );
-        const button = next?.getClientRects().length ? next : fallback;
-        if (button?.getClientRects().length) {
-          button.focus({ preventScroll: true });
-        }
-      });
-    }
     this._changed.emit();
+    if (panel && decided) {
+      // Removing the focused inline banner sends keyboard focus to the body.
+      // Return to the next action synchronously without stealing focus from a live editor.
+      if (this._shouldRestoreFocusFromProposal(panel)) {
+        this._focusNextAction(panel);
+      }
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          if (
+            !this._isCurrentNotebook(panel, selection) ||
+            this._state.activeProposalId ||
+            document.activeElement !== document.body
+          ) {
+            return;
+          }
+          this._focusNextAction(panel);
+        });
+      }
+    }
   }
 
   private _isDisposed = false;

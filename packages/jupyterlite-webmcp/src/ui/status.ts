@@ -8,7 +8,7 @@
  * *this* notebook right now.
  */
 import { INotebookTracker, NotebookPanel } from '@jupyterlab/notebook';
-import { showPopup, Popup } from '@jupyterlab/statusbar';
+import { Popup } from '@jupyterlab/statusbar';
 import { Widget } from '@lumino/widgets';
 
 import { ActivityLog } from '../activity/model';
@@ -27,6 +27,99 @@ export type { CellIndexResolver };
 function formatTime(iso: string): string {
   const d = new Date(iso);
   return d.toTimeString().slice(0, 8);
+}
+
+const POPUP_MARGIN_PX = 8;
+const POPUP_MAX_WIDTH_PX = 390;
+
+/**
+ * Status-bar popup that clamps its positioned body inside the viewport bounds
+ * `[8px .. viewport - 8px]` and clears any spurious `HoverBox` hidden state
+ * caused by an initial off-edge offset on narrow viewports.
+ */
+export class BoundedPopup extends Popup {
+  constructor(options: Omit<Popup.IOptions, 'startHidden'>) {
+    super(options);
+    this._bodyNode = options.body.node;
+    this._anchorNode = options.anchor.node;
+  }
+
+  launch(): void {
+    super.launch();
+    this._clampToViewport();
+  }
+
+  protected onUpdateRequest(
+    msg: Parameters<Popup['onUpdateRequest']>[0]
+  ): void {
+    super.onUpdateRequest(msg);
+    this._clampToViewport();
+  }
+
+  private _clampToViewport(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const node = this._bodyNode;
+    const rect = node.getBoundingClientRect();
+    if (vw > 0 && rect.width > 0) {
+      const currentLeft = Number.parseFloat(node.style.left);
+      const baseLeft = Number.isFinite(currentLeft) ? currentLeft : rect.left;
+      const maxLeft = Math.max(
+        POPUP_MARGIN_PX,
+        vw - rect.width - POPUP_MARGIN_PX
+      );
+      const clampedLeft = Math.max(
+        POPUP_MARGIN_PX,
+        Math.min(baseLeft, maxLeft)
+      );
+      if (
+        Math.abs(clampedLeft - baseLeft) > 0.5 ||
+        rect.left < POPUP_MARGIN_PX ||
+        rect.right > vw - POPUP_MARGIN_PX
+      ) {
+        node.style.left = `${Math.floor(clampedLeft)}px`;
+      }
+      const anchorRect = this._anchorNode.getBoundingClientRect();
+      const anchorVisible =
+        anchorRect.width > 0 &&
+        anchorRect.height > 0 &&
+        (vh <= 0 || (anchorRect.bottom > 0 && anchorRect.top < vh));
+      if (
+        anchorVisible &&
+        (node.style.visibility === 'hidden' || node.style.zIndex === '-1000')
+      ) {
+        node.style.visibility = '';
+        if (node.style.zIndex === '-1000') {
+          node.style.zIndex = '';
+        }
+      }
+    }
+    if (vh > 0 && rect.height > 0) {
+      const currentTop = Number.parseFloat(node.style.top);
+      const baseTop = Number.isFinite(currentTop) ? currentTop : rect.top;
+      const maxTop = Math.max(
+        POPUP_MARGIN_PX,
+        vh - rect.height - POPUP_MARGIN_PX
+      );
+      const clampedTop = Math.max(
+        POPUP_MARGIN_PX,
+        Math.min(baseTop, maxTop)
+      );
+      if (
+        Math.abs(clampedTop - baseTop) > 0.5 ||
+        rect.top < POPUP_MARGIN_PX ||
+        rect.bottom > vh - POPUP_MARGIN_PX
+      ) {
+        node.style.top = `${Math.floor(clampedTop)}px`;
+      }
+    }
+  }
+
+  private _bodyNode: HTMLElement;
+  private _anchorNode: HTMLElement;
 }
 
 /** Optional callbacks connecting the status diagnostics popup to the Agent UI. */
@@ -69,6 +162,7 @@ export class WebMCPStatus extends Widget {
     this.node.setAttribute('role', 'button');
     this.node.tabIndex = 0;
     this.node.setAttribute('aria-haspopup', 'dialog');
+    this.node.setAttribute('aria-expanded', 'false');
     this.node.addEventListener('click', this._onClick);
     this.node.addEventListener('keydown', this._onKeyDown);
     registry.changed.connect(this._render, this);
@@ -88,10 +182,7 @@ export class WebMCPStatus extends Widget {
       clearTimeout(this._liveTimer);
       this._liveTimer = null;
     }
-    if (this._popup) {
-      this._popup.dispose();
-      this._popup = null;
-    }
+    this._disposePopup(false);
     super.dispose();
   }
 
@@ -168,17 +259,69 @@ export class WebMCPStatus extends Widget {
     }
   };
 
+  private _disposePopup(restoreFocus: boolean): void {
+    if (!restoreFocus) {
+      this._suppressPopupRestore?.();
+    }
+    const popup = this._popup;
+    this._popup = null;
+    this._suppressPopupRestore = null;
+    if (popup && !popup.isDisposed) {
+      popup.dispose();
+    }
+  }
+
   private _onClick = (): void => {
     try {
-      if (this._popup) {
-        this._popup.dispose();
-        this._popup = null;
-      }
+      this._disposePopup(false);
       const body = this._buildPopupBody();
-      // `showPopup` measures geometry before the body lays out; without
-      // `hasDynamicSize` the host keeps that first, wrong height and the
-      // content spills over the notebook underneath.
-      this._popup = showPopup({ body, anchor: this, align: 'right', hasDynamicSize: true });
+      const anchorRect = this.node.getBoundingClientRect();
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
+      const align: 'left' | 'right' =
+        vw > 0 && anchorRect.right < POPUP_MAX_WIDTH_PX + POPUP_MARGIN_PX
+          ? 'left'
+          : 'right';
+
+      let allowRestore = true;
+      // `BoundedPopup` keeps `hasDynamicSize: true` so the host tracks real
+      // layout height while clamping horizontal/vertical bounds on narrow screens.
+      const popup = new BoundedPopup({
+        body,
+        anchor: this,
+        align,
+        hasDynamicSize: true
+      });
+      this._popup = popup;
+      this._suppressPopupRestore = () => {
+        allowRestore = false;
+      };
+
+      popup.disposed.connect(() => {
+        if (this._popup === popup) {
+          this._popup = null;
+          this._suppressPopupRestore = null;
+        }
+        if (!this.isDisposed) {
+          this.node.setAttribute('aria-expanded', 'false');
+        }
+        if (!allowRestore || this.isDisposed || typeof document === 'undefined') {
+          return;
+        }
+        const active = document.activeElement;
+        if (
+          !active ||
+          active === document.body ||
+          active === document.documentElement ||
+          popup.node.contains(active) ||
+          body.node.contains(active)
+        ) {
+          this.node.focus({ preventScroll: true });
+        }
+      });
+
+      popup.launch();
+      this.node.setAttribute('aria-expanded', 'true');
+      body.node.focus({ preventScroll: true });
     } catch {
       // Diagnostics are a nicety; never let this throw.
     }
@@ -188,6 +331,9 @@ export class WebMCPStatus extends Widget {
     const state = this._registry.state;
     const container = document.createElement('div');
     container.className = 'jp-webmcp-StatusPopup';
+    container.setAttribute('role', 'dialog');
+    container.setAttribute('aria-label', 'WebMCP status and diagnostics');
+    container.tabIndex = -1;
 
     // Plain language first. What a reader wants to know is "can something
     // act on my notebook, and has it?" — not a schema dump. The tool names
@@ -231,8 +377,7 @@ export class WebMCPStatus extends Widget {
         openBtn.className = 'jp-webmcp-btn';
         openBtn.textContent = 'Open Agent panel';
         openBtn.onclick = () => {
-          this._popup?.dispose();
-          this._popup = null;
+          this._disposePopup(false);
           this._actions.openAgentPanel?.();
         };
         actionBar.appendChild(openBtn);
@@ -244,8 +389,7 @@ export class WebMCPStatus extends Widget {
         exampleBtn.className = 'jp-webmcp-btn jp-webmcp-btn-primary';
         exampleBtn.textContent = 'Try example proposal';
         exampleBtn.onclick = () => {
-          this._popup?.dispose();
-          this._popup = null;
+          this._disposePopup(false);
           this._actions.stageExampleProposal?.();
         };
         actionBar.appendChild(exampleBtn);
@@ -318,6 +462,7 @@ export class WebMCPStatus extends Widget {
   }
 
   private _popup: Popup | null = null;
+  private _suppressPopupRestore: (() => void) | null = null;
   private _liveTimer: ReturnType<typeof setTimeout> | null = null;
   private _registry: WebMCPRegistry;
   private _activity: ActivityLog | null;

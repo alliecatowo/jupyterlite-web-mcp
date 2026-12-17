@@ -132,8 +132,18 @@ export class ProposalMarkers implements IDisposable {
 
     for (const [cellId, entry] of Array.from(this._banners.entries())) {
       if (pendingByCell.get(cellId)?.id !== entry.proposalId) {
+        const active =
+          typeof document !== 'undefined' ? document.activeElement : null;
+        const hadFocus = Boolean(active && entry.banner.contains(active));
+        const cellNode = entry.banner.parentElement;
         entry.banner.remove();
         this._banners.delete(cellId);
+        if (hadFocus) {
+          const fallback = panel.content?.activeCell?.node ?? cellNode;
+          if (fallback && typeof fallback.focus === 'function') {
+            fallback.focus({ preventScroll: true });
+          }
+        }
       }
     }
 
@@ -279,8 +289,9 @@ export class ProposalMarkers implements IDisposable {
     if (typeof reasonInput.addEventListener === 'function') {
       reasonInput.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
+          event.preventDefault();
           event.stopPropagation();
-          reasonInput.blur();
+          banner.focus?.({ preventScroll: true });
         } else if (event.key !== 'Tab') {
           // Keep typing in the reason field from triggering JupyterLab
           // command-mode shortcuts (such as `d,d` deleting the cell).

@@ -124,7 +124,8 @@ function renderFilterButton(
   );
 }
 
-function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread): JSX.Element {
+/** Renders one review thread card in the Comments section. */
+export function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread): JSX.Element {
   const anchorStatus = store.anchorStatus(panel, thread);
   const navigate = async (): Promise<void> => {
     try {
@@ -144,22 +145,14 @@ function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread)
   };
 
   return (
-    <div
-      key={thread.id}
-      className="jp-webmcp-thread"
-      role="button"
-      tabIndex={0}
-      onClick={() => {
-        void navigate();
-      }}
-      onKeyDown={event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
+    <div key={thread.id} className="jp-webmcp-thread">
+      <button
+        type="button"
+        className="jp-webmcp-thread-header"
+        onClick={() => {
           void navigate();
-        }
-      }}
-    >
-      <div className="jp-webmcp-thread-header">
+        }}
+      >
         {'Cell ' + ((anchorStatus.cellIndex ?? -1) + 1) + ' · ' + thread.anchor.kind}
         {anchorStatus.state === 'orphaned' || anchorStatus.state === 'cell-missing' ? (
           <span className="jp-webmcp-orphan"> anchor lost</span>
@@ -167,7 +160,7 @@ function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread)
         {anchorStatus.outputChanged ? (
           <span className="jp-webmcp-changed"> output changed since this comment</span>
         ) : null}
-      </div>
+      </button>
       {thread.anchor.kind === 'source-range' && thread.anchor.selectedText ? (
         <pre className="jp-webmcp-anchorText">{truncate(thread.anchor.selectedText, 120)}</pre>
       ) : null}
@@ -185,8 +178,7 @@ function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread)
         <button
           type="button"
           className="jp-webmcp-btn"
-          onClick={event => {
-            event.stopPropagation();
+          onClick={() => {
             void reply(store, panel, thread.id);
           }}
         >
@@ -196,8 +188,7 @@ function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread)
           <button
             type="button"
             className="jp-webmcp-btn"
-            onClick={event => {
-              event.stopPropagation();
+            onClick={() => {
               reanchor(store, panel, thread.id);
             }}
           >
@@ -208,8 +199,7 @@ function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread)
           <button
             type="button"
             className="jp-webmcp-btn"
-            onClick={event => {
-              event.stopPropagation();
+            onClick={() => {
               store.setStatus(panel, thread.id, 'resolved');
             }}
           >
@@ -219,8 +209,7 @@ function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread)
           <button
             type="button"
             className="jp-webmcp-btn"
-            onClick={event => {
-              event.stopPropagation();
+            onClick={() => {
               store.setStatus(panel, thread.id, 'open');
             }}
           >

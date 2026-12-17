@@ -244,7 +244,7 @@ class WalkthroughRibbonWidget extends ReactWidget {
           </button>
           <button
             type="button"
-            className="jp-webmcp-btn"
+            className="jp-webmcp-btn jp-webmcp-ribbon-panel"
             onClick={() => this._openPanel()}
           >
             Agent panel
