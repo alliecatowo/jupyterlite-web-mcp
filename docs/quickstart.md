@@ -36,6 +36,13 @@ Other seeded notebooks: `needs-review.ipynb` (deliberate problems, good for a
 review task) and `reviewed-analysis.ipynb` (a finished human-and-agent session
 with review threads). `scratch.ipynb` is nearly empty, for experiments.
 
+### Download a notebook copy
+
+In the demo’s File Browser, right-click the notebook and choose **Download**.
+You can download an imported notebook before its first save. The copy contains
+the file stored in this browser. To include edits from an open tab, save the
+notebook first.
+
 ## Add it to your own notebooks
 
 ```bash
