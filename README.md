@@ -493,6 +493,9 @@ The TypeScript library is also published to npm for bundler-based builds:
 
 **JupyterLite** (a static, browser-only site)
 
+Use Python 3.11+ to build the JupyterLite 0.9 demo. Visitors run Python
+inside their browsers and need no local installation.
+
 ```bash
 pip install jupyterlite-core jupyterlite-pyodide-kernel jupyterlite-webmcp
 jupyter lite build --contents content --output-dir dist
