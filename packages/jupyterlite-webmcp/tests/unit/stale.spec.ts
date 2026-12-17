@@ -337,7 +337,10 @@ describe('deleteCell staleness', () => {
     const { env, cells } = makeEnv([makeCell(cellId, 'code', source)]);
 
     await expect(
-      deleteCell(env, { cellId, expectedSourceHash: 12345 as unknown as string })
+      deleteCell(env, {
+        cellId,
+        expectedSourceHash: 12345 as unknown as string
+      })
     ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     expect(cells).toHaveLength(1);
 
