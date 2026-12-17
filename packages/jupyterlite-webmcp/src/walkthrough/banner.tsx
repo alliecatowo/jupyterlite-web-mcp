@@ -86,9 +86,13 @@ class WalkthroughRibbonWidget extends ReactWidget {
         return;
       }
       if (!this._resizeObserver && typeof ResizeObserver !== 'undefined') {
-        this._resizeObserver = new ResizeObserver(() =>
-          this._applyHeight(inner)
-        );
+        // Never write layout from inside the observer callback. Setting the
+        // ancestor's height and calling Lumino `fit()` here can resize the
+        // observed element again in the same frame, which WebKit reports as
+        // "ResizeObserver loop completed with undelivered notifications".
+        // Re-measure on the next animation frame instead; `_applyHeight`
+        // ignores unchanged heights, so this converges.
+        this._resizeObserver = new ResizeObserver(() => this._scheduleFit());
         this._resizeObserver.observe(inner);
       }
       this._applyHeight(inner);
