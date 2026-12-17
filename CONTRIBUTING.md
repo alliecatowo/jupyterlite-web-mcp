@@ -6,7 +6,8 @@ shape before you spend time on it.
 
 ## Setup
 
-Requires Node 22+ and Python 3.10+ (CI uses 3.11). See
+Use Node 22+ and Python 3.11+ to build the JupyterLite demo, as CI does.
+The standalone extension supports Python 3.10+. See
 [`docs/install.md`](docs/install.md) and
 [`docs/architecture.md`](docs/architecture.md) for the layout.
 
