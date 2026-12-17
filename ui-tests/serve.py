@@ -9,7 +9,6 @@ import argparse
 import functools
 import http.server
 import os
-import socketserver
 
 # Python's mimetypes database does not always know these, and Pyodide needs
 # them to be served correctly.
@@ -43,6 +42,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    allow_reuse_address = True
+    # JupyterLite fetches dozens of federated-extension and webpack chunks in
+    # parallel on page load; Python's default backlog of 5 drops burst
+    # connections with ERR_CONNECTION_RESET on macOS.
+    request_queue_size = 128
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
@@ -57,8 +64,7 @@ def main():
         )
 
     handler = functools.partial(Handler, directory=directory)
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("127.0.0.1", args.port), handler) as httpd:
+    with Server(("127.0.0.1", args.port), handler) as httpd:
         print(f"serving {directory} on http://127.0.0.1:{args.port}")
         httpd.serve_forever()
 

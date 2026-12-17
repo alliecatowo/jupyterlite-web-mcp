@@ -242,6 +242,35 @@ describe('ProposalMarkers', () => {
     markers.dispose();
   });
 
+  it('renders an example-origin proposal with local label, summary, and diff stats through the same banner', async () => {
+    const { store, view, markers } = await setup();
+    const { decision } = store.propose(
+      { notebookPath: 'nb.ipynb', cellId: 'c1' },
+      {
+        ...params(),
+        origin: 'example',
+        summary: 'Use eligible_sessions instead of visitors.'
+      }
+    );
+    const banner = bannerIn(view.widgetFor('c1'))!;
+    expect(banner).not.toBeNull();
+    expect(banner.className).toContain('jp-webmcp-proposal-example');
+    expect(banner.querySelector('.jp-webmcp-proposal-title')!.textContent).toBe(
+      'Example proposal (local) — jupyter_update_cell'
+    );
+    expect(banner.querySelector('.jp-webmcp-proposal-stats')!.textContent).toBe(
+      '-1 / +1'
+    );
+    expect(
+      banner.querySelector('.jp-webmcp-proposal-summary')!.textContent
+    ).toContain('Use eligible_sessions instead of visitors.');
+
+    button(banner, 'jp-webmcp-proposal-accept').click();
+    await expect(decision).resolves.toEqual({ status: 'accepted' });
+    expect(bannerIn(view.widgetFor('c1'))).toBeNull();
+    markers.dispose();
+  });
+
   it('removes every banner on dispose', async () => {
     const { store, view, markers } = await setup();
     store.propose({ notebookPath: 'nb.ipynb', cellId: 'c1' }, params());
