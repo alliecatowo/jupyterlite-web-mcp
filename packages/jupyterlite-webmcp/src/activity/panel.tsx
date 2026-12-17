@@ -111,8 +111,8 @@ function renderEvent(tracker: INotebookTracker, event: IActivityEvent): JSX.Elem
       }}
     >
       <span className="jp-webmcp-activity-time">{relativeTime(event.at)}</span>
-      <span className={`jp-webmcp-activity-chip jp-webmcp-activity-chip-${event.kind}`}>
-        {KIND_LABELS[event.kind] ?? event.kind}
+      <span className={`jp-webmcp-activity-chip jp-webmcp-activity-chip-${event.proposalDenied ? 'declined' : event.kind}`}>
+        {event.proposalDenied ? 'declined' : KIND_LABELS[event.kind] ?? event.kind}
       </span>
       <span className="jp-webmcp-activity-summary">{event.summary}</span>
     </div>

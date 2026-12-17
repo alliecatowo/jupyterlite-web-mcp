@@ -57,7 +57,7 @@ export function describeLiveState(
   windowMs: number = LIVE_STATE_WINDOW_MS,
   now: number = Date.now()
 ): string | null {
-  if (!event) {
+  if (!event || event.proposalDenied) {
     return null;
   }
   const at = Date.parse(event.at);

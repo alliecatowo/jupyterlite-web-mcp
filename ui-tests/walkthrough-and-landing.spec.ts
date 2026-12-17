@@ -516,6 +516,11 @@ test.describe('landing page and browser-only walkthrough', () => {
     await expect(proposal).not.toContainText('Local example');
     await proposal.getByRole('button', { name: 'Deny' }).click();
     expect((await awaitBackgroundCall(page, '__agentEdit')).payload.status).toBe('denied');
+    const latest = agent.locator('.jp-webmcp-activity-row').first();
+    await expect(latest.locator('.jp-webmcp-activity-chip')).toHaveText('declined');
+    await expect(latest).toContainText('proposed an edit that was declined');
+    await expect(page.locator('.jp-Cell.jp-webmcp-activity-write')).toHaveCount(0);
+    expect(await getCellSource(page, 'conversion-rate')).toBe(cell.source);
     await agent.getByRole('button', { name: 'Direct mode' }).click();
     await expect(propose).toHaveAttribute('aria-pressed', 'false');
   });
