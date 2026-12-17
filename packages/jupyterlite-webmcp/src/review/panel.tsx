@@ -114,6 +114,8 @@ function renderFilterButton(
   return (
     <button
       key={filter}
+      type="button"
+      aria-pressed={active === filter}
       className={'jp-webmcp-btn' + (active === filter ? ' jp-mod-selected' : '')}
       onClick={() => onFilterChange(filter)}
     >
@@ -181,6 +183,7 @@ function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread)
       ))}
       <div className="jp-webmcp-actions">
         <button
+          type="button"
           className="jp-webmcp-btn"
           onClick={event => {
             event.stopPropagation();
@@ -191,6 +194,7 @@ function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread)
         </button>
         {anchorStatus.state === 'orphaned' || anchorStatus.state === 'cell-missing' ? (
           <button
+            type="button"
             className="jp-webmcp-btn"
             onClick={event => {
               event.stopPropagation();
@@ -202,6 +206,7 @@ function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread)
         ) : null}
         {thread.status === 'open' ? (
           <button
+            type="button"
             className="jp-webmcp-btn"
             onClick={event => {
               event.stopPropagation();
@@ -212,6 +217,7 @@ function renderThread(store: ReviewStore, panel: NotebookPanel, thread: IThread)
           </button>
         ) : (
           <button
+            type="button"
             className="jp-webmcp-btn"
             onClick={event => {
               event.stopPropagation();
@@ -261,6 +267,7 @@ export function CommentsSection(props: ICommentsSectionProps): JSX.Element {
   return (
     <div className="jp-webmcp-Comments">
       <button
+        type="button"
         className="jp-webmcp-btn jp-webmcp-addComment"
         disabled={!panel || !panel.content.activeCell}
         title="Add a comment to the selected code, or to the current cell."

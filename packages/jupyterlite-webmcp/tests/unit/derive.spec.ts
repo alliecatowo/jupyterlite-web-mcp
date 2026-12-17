@@ -283,6 +283,37 @@ describe('deriveActivity: outputIndex extraction', () => {
   });
 });
 
+describe('update outcomes', () => {
+  it('distinguishes a declined proposal from a completed edit', () => {
+    const common = { tool: 'jupyter_update_cell', input: { cellId: 'c1' } };
+    const denied = deriveActivity(
+      facts({
+        ...common,
+        payload: {
+          status: 'denied',
+          code: 'PROPOSAL_DENIED',
+          reason: 'private reason'
+        }
+      })
+    );
+    expect(denied).toMatchObject({
+      ok: true,
+      proposalDenied: true,
+      cellIds: ['c1'],
+      summary: 'proposed an edit that was declined'
+    });
+    expect(denied.errorCode).toBeUndefined();
+    const accepted = deriveActivity(
+      facts({
+        ...common,
+        payload: { status: 'accepted', cell: { id: 'c1', index: 0 } }
+      })
+    );
+    expect(accepted.proposalDenied).toBeUndefined();
+    expect(accepted.summary).toBe('edited cell 1');
+  });
+});
+
 describe('deriveActivity: failure phrasing', () => {
   it('gives a plain phrasing for STALE_CELL on jupyter_update_cell', () => {
     const event = deriveActivity(

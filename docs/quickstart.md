@@ -5,19 +5,47 @@ your own JupyterLab or JupyterLite.
 
 ## Try the hosted demo
 
-<ol class="steps">
-<li>Open the <a href="https://jupyterlite-web-mcp.vercel.app/lab/index.html">live demo</a> in ChatGPT's in-app browser, or in Google Chrome with WebMCP enabled.</li>
-<li>Wait for the status bar (bottom right) to read <code>WebMCP ready</code>. If it says <code>WebMCP unavailable</code>, this browser doesn't expose <code>document.modelContext</code>: the notebook still works, but there are no agent tools.</li>
-<li>Double-click <code>customer-analysis.ipynb</code> in the file browser and wait for the kernel to go idle.</li>
-<li>Give your agent the prompt below and watch the notebook.</li>
-</ol>
+1. Open the [live demo](https://jupyterlite-web-mcp.vercel.app/) and choose **Try the sample notebook**. It opens `customer-analysis.ipynb` with a guide. **Skip the guide** opens the same notebook without the bar.
+2. Choose **Try proposal** in the bar or **Stage example proposal** in the Agent panel. The sample switches cell updates to Propose mode and suggests a local edit without contacting an agent. Compare the removed and added lines. Use **Tab** to reach Accept, the optional reason and Deny. Press **Enter** on a button to choose it.
+3. **Deny** keeps the original. Try again and **Accept** to divide by eligible paid sessions. If you edited the cell during review, the proposal stops with `STALE_CELL` and preserves your version.
+4. Select **Run sample** or **Run setup and conversion**. Each run executes three setup cells and then `conversion-rate`. The first run needs a network connection to download Python packages. Expect 36 conversions and **2.9%** with the bundled data.
+
+If the page won't open offline, reconnect and open the link again. Python
+can take longer to download than the notebook. If **Still waiting for Python**
+persists, check your connection and save all open work before reloading the
+tab. Reloading interrupts the current run. Choose **Run sample** again after
+the saved notebook opens. If your network blocks the download, you can still
+review, edit and save the notebook.
+
+On a phone, open **Agent panel** from the bar and use **Close** to return.
+If you hide the guide with **×**, press **Enter** on **Show notebook bar**
+to bring it back. The local example needs JavaScript and works without an
+account, agent or API key.
+
+When you reopen a saved sample, the last output can still be visible.
+Choose **Run sample** to repeat setup and calculate the result in the current
+kernel. Download a copy of your notebook before resetting browser storage.
+
+For a read-only sample, check **Agent → Access** and retry after restoring
+write access if appropriate. If setup or conversion code has been customized,
+review and run those cells manually. For a missing kernel, select Python
+(Pyodide) in the notebook toolbar. You can still edit or download the notebook.
+
+### Try a compatible browser agent
+
+Use a browser and agent that support `document.modelContext`. Check the
+Agent panel for registration. **WebMCP ready** means tools are available.
+It cannot tell you whether an agent is listening. Start on an unchanged
+sample and select **Propose** before asking your agent for an edit.
+Only updates to existing cells wait for review. Other tools, including
+execution, run immediately. Use only trusted agents and notebooks.
 
 ```text
 Open customer-analysis.ipynb. The conversion rate looks wrong to me:
 read the conversion-rate cell and check its denominator against how
 eligible_sessions is defined further up. If it's wrong, fix only that
-expression, rerun the cell, and leave a review comment on the line you
-changed explaining why.
+expression. After I accept, run the setup cells and conversion-rate.
+Leave a review comment on the changed line explaining why.
 ```
 
 You should see the targeted cell ring and report `Applying…`,

@@ -65,7 +65,9 @@ jobs:
         run: python -m pip install -r requirements.txt
 
       - name: Build the JupyterLite site
-        run: jupyter lite build --contents content --output-dir dist
+        run: |
+          jupyter lite build --contents content --output-dir dist
+          cp site/index.html site/landing.css site/landing.js dist/
 
       - name: Install browser test dependencies
         run: |

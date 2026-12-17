@@ -1,70 +1,249 @@
 :root {
   /*
-   * Presence colors for the activity layer's two participants. Chosen to sit
-   * apart from `--jp-brand-color1` (used for review-thread markers) and from
-   * each other, to read clearly as small swatches/edge-markers on both the
-   * light and dark JupyterLab themes, and to avoid pure red/green so a
-   * failed call never reads as a stoplight.
+   * Semantic tokens for JupyterLite WebMCP. Harmonized with Everforest craft
+   * and JupyterLab's light theme while preserving clear separation between
+   * agent presence (violet), human actions (teal), editorial brand accent
+   * (forest green), caution/read-only (amber), and error/deny (crimson).
    */
-  --jp-webmcp-agent-color: #8a5cf6;
+  --jp-webmcp-agent-color: #6f4ad8;
   --jp-webmcp-human-color: #0e9384;
+  --jp-webmcp-accent: #4c6614;
+  --jp-webmcp-accent-hover: #3d530e;
+  --jp-webmcp-accent-ink: #faf5e8;
+  --jp-webmcp-accent-soft: color-mix(in srgb, #4c6614 12%, transparent);
+  --jp-webmcp-surface: var(--jp-layout-color0, #ffffff);
+  --jp-webmcp-surface-subtle: var(--jp-layout-color2, #f5f3ec);
+  --jp-webmcp-border: var(--jp-border-color2, #dad4c2);
+  --jp-webmcp-border-strong: var(--jp-border-color1, #bfb7a2);
+  --jp-webmcp-ok: #2c6e2f;
+  --jp-webmcp-ok-soft: color-mix(in srgb, #2c6e2f 14%, transparent);
+  --jp-webmcp-warn: #9a5b00;
+  --jp-webmcp-warn-soft: color-mix(in srgb, #9a5b00 14%, transparent);
+  --jp-webmcp-err: #b33a3d;
+  --jp-webmcp-err-soft: color-mix(in srgb, #b33a3d 14%, transparent);
+  --jp-webmcp-radius-sm: 5px;
+  --jp-webmcp-radius-md: 8px;
 }
 
+body[data-jp-theme-light='false'] {
+  --jp-webmcp-agent-color: #b494ff;
+  --jp-webmcp-human-color: #4fd1c5;
+  --jp-webmcp-accent: #a7c080;
+  --jp-webmcp-accent-hover: #b9d093;
+  --jp-webmcp-accent-ink: #1e2428;
+  --jp-webmcp-accent-soft: color-mix(in srgb, #a7c080 16%, transparent);
+  --jp-webmcp-ok: #9ad18b;
+  --jp-webmcp-ok-soft: color-mix(in srgb, #9ad18b 16%, transparent);
+  --jp-webmcp-warn: #e2be76;
+  --jp-webmcp-warn-soft: color-mix(in srgb, #e2be76 16%, transparent);
+  --jp-webmcp-err: #f08e90;
+  --jp-webmcp-err-soft: color-mix(in srgb, #f08e90 16%, transparent);
+}
+
+/* =========================================================================
+ * Agent sidebar panel
+ * ========================================================================= */
 .jp-webmcp-Panel-body {
-  padding: 8px;
-  overflow: auto;
+  padding: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
   font-size: var(--jp-ui-font-size1);
   color: var(--jp-ui-font-color1);
+  background: var(--jp-layout-color1);
   height: 100%;
   box-sizing: border-box;
-}
-
-/*
- * The panel's tab bar (Activity / Comments / Access): the same button
- * language as `.jp-webmcp-filters` below it, so the two rows of controls
- * read as one consistent pattern rather than two different widgets.
- */
-.jp-webmcp-tabs {
   display: flex;
-  gap: 4px;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--jp-border-color2);
-}
-
-.jp-webmcp-tab {
-  flex: 1 1 0;
-  text-align: center;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .jp-webmcp-header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  font-weight: 600;
-  margin-bottom: 8px;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--jp-webmcp-border);
 }
 
-.jp-webmcp-header span:last-child {
-  font-weight: normal;
+.jp-webmcp-header-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.jp-webmcp-brandMark {
+  font-family: var(--jp-code-font-family);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 3px 6px;
+  border-radius: var(--jp-webmcp-radius-sm);
+  background: var(--jp-webmcp-accent-soft);
+  color: var(--jp-webmcp-accent);
+  border: 1px solid color-mix(in srgb, var(--jp-webmcp-accent) 30%, transparent);
+  flex-shrink: 0;
+}
+
+.jp-webmcp-header-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.jp-webmcp-header-label {
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--jp-ui-font-color0, var(--jp-ui-font-color1));
+}
+
+.jp-webmcp-header-file {
+  font-family: var(--jp-code-font-family);
+  font-size: var(--jp-ui-font-size0, 11px);
   color: var(--jp-ui-font-color2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 60%;
 }
 
-/*
- * The Direct/Propose mode row, just under the header: a human-only toggle
- * (`src/propose/store.ts`), exactly like per-cell access — no WebMCP tool
- * can read or change it. `jp-webmcp-btn`'s `.jp-mod-selected` state already
- * gives Propose mode a distinct, brand-colored look when active.
- */
+.jp-webmcp-panelClose {
+  flex-shrink: 0;
+}
+
+/* Shared card & pill language */
+.jp-webmcp-card {
+  background: var(--jp-webmcp-surface);
+  border: 1px solid var(--jp-webmcp-border);
+  border-radius: var(--jp-webmcp-radius-md);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.jp-webmcp-card-copy {
+  margin: 0;
+  font-size: var(--jp-ui-font-size0, 11px);
+  line-height: 1.5;
+  color: var(--jp-ui-font-color2);
+}
+
+.jp-webmcp-card-copy code,
+.jp-webmcp-details-copy code {
+  font-family: var(--jp-code-font-family);
+  font-size: 0.95em;
+  background: var(--jp-webmcp-surface-subtle);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.jp-webmcp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.jp-webmcp-pill-ready {
+  background: var(--jp-webmcp-ok-soft);
+  color: var(--jp-webmcp-ok);
+}
+
+.jp-webmcp-pill-local {
+  background: var(--jp-webmcp-warn-soft);
+  color: var(--jp-webmcp-warn);
+}
+
+.jp-webmcp-pill-error {
+  background: var(--jp-webmcp-err-soft);
+  color: var(--jp-webmcp-err);
+}
+
+.jp-webmcp-pill-pending {
+  background: color-mix(in srgb, var(--jp-webmcp-agent-color) 16%, transparent);
+  color: var(--jp-webmcp-agent-color);
+}
+
+.jp-webmcp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* Connection status card */
+.jp-webmcp-connection {
+  border-left-width: 3px;
+}
+
+.jp-webmcp-connection-ready {
+  border-left-color: var(--jp-webmcp-ok);
+}
+
+.jp-webmcp-connection-local {
+  border-left-color: var(--jp-webmcp-warn);
+}
+
+.jp-webmcp-connection-error {
+  border-left-color: var(--jp-webmcp-err);
+}
+
+.jp-webmcp-connection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.jp-webmcp-details {
+  border-top: 1px solid var(--jp-webmcp-border);
+  padding-top: 6px;
+}
+
+.jp-webmcp-details summary {
+  cursor: pointer;
+  font-size: var(--jp-ui-font-size0, 11px);
+  font-weight: 600;
+  color: var(--jp-webmcp-accent);
+}
+
+.jp-webmcp-details-copy {
+  margin: 6px 0 0;
+  font-size: var(--jp-ui-font-size0, 11px);
+  line-height: 1.5;
+  color: var(--jp-ui-font-color2);
+}
+
+/* Direct / Propose mode card */
+.jp-webmcp-modeCard {
+  background: var(--jp-webmcp-surface);
+  border: 1px solid var(--jp-webmcp-border);
+  border-radius: var(--jp-webmcp-radius-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
 .jp-webmcp-modeRow {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.jp-webmcp-modeChoices {
+  display: inline-flex;
+  gap: 4px;
 }
 
 .jp-webmcp-modeToggle {
@@ -74,50 +253,421 @@
 .jp-webmcp-modeHint {
   font-size: var(--jp-ui-font-size0, 11px);
   color: var(--jp-ui-font-color2);
+  line-height: 1.4;
 }
 
-/*
- * The Comments tab's human composer entry point: an ordinary notebook
- * action, so it leads the tab above the filter row. `jp-webmcp-btn` already
- * carries the shared control styling; these rules only place it and give the
- * guidance line beneath it a quiet, secondary voice, matching
- * `.jp-webmcp-empty`.
- */
-.jp-webmcp-addComment {
-  display: block;
-  width: 100%;
-  margin-bottom: 4px;
-  padding: 4px 6px;
+/* Browser-only walkthrough card */
+.jp-webmcp-walkthroughCard {
+  border-top: 3px solid var(--jp-webmcp-accent);
+}
+
+.jp-webmcp-walkthrough-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.jp-webmcp-walkthrough-title {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--jp-ui-font-color0, var(--jp-ui-font-color1));
+}
+
+.jp-webmcp-walkthrough-sub {
+  font-size: 10.5px;
+  color: var(--jp-ui-font-color2);
+}
+
+.jp-webmcp-walkthrough-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jp-webmcp-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.jp-webmcp-stepper li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--jp-ui-font-color2);
+  background: var(--jp-webmcp-surface-subtle);
+  border: 1px solid var(--jp-webmcp-border);
+  border-radius: var(--jp-webmcp-radius-sm);
+  padding: 5px 4px;
+  min-width: 0;
+  text-align: center;
+}
+
+.jp-webmcp-stepper li span:last-child {
+  white-space: nowrap;
+}
+
+.jp-webmcp-stepDot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--jp-layout-color1);
+  border: 1px solid var(--jp-webmcp-border-strong);
+  font-family: var(--jp-code-font-family);
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.jp-webmcp-stepper li.is-done {
+  border-color: color-mix(in srgb, var(--jp-webmcp-ok) 45%, transparent);
+  background: var(--jp-webmcp-ok-soft);
+  color: var(--jp-webmcp-ok);
+}
+
+.jp-webmcp-stepper li.is-done .jp-webmcp-stepDot {
+  background: var(--jp-webmcp-ok);
+  border-color: var(--jp-webmcp-ok);
+  color: #fff;
+}
+
+.jp-webmcp-stepper li.is-active {
+  border-color: color-mix(in srgb, var(--jp-webmcp-agent-color) 55%, transparent);
+  background: color-mix(in srgb, var(--jp-webmcp-agent-color) 12%, transparent);
+  color: var(--jp-webmcp-agent-color);
   font-weight: 600;
 }
 
-.jp-webmcp-addComment:disabled {
-  color: var(--jp-ui-font-color3);
-  cursor: default;
-  opacity: 0.7;
+.jp-webmcp-walkthrough-status {
+  border-radius: var(--jp-webmcp-radius-sm);
+  border: 1px solid var(--jp-webmcp-border);
+  background: var(--jp-webmcp-surface-subtle);
+  padding: 7px 9px;
+  font-size: var(--jp-ui-font-size0, 11px);
+  line-height: 1.45;
 }
 
-.jp-webmcp-addComment:disabled:hover {
-  background: var(--jp-layout-color1);
+.jp-webmcp-walkthrough-status-pending {
+  border-color: color-mix(in srgb, var(--jp-webmcp-agent-color) 55%, transparent);
+  background: color-mix(in srgb, var(--jp-webmcp-agent-color) 10%, var(--jp-webmcp-surface));
+}
+
+.jp-webmcp-walkthrough-status-accepted,
+.jp-webmcp-walkthrough-status-executed {
+  border-color: color-mix(in srgb, var(--jp-webmcp-ok) 45%, transparent);
+  background: var(--jp-webmcp-ok-soft);
+}
+
+.jp-webmcp-walkthrough-status-denied,
+.jp-webmcp-walkthrough-status-conflict {
+  border-color: color-mix(in srgb, var(--jp-webmcp-warn) 45%, transparent);
+  background: var(--jp-webmcp-warn-soft);
+}
+
+.jp-webmcp-walkthrough-status-blocked,
+.jp-webmcp-walkthrough-status-error {
+  border-color: color-mix(in srgb, var(--jp-webmcp-err) 50%, transparent);
+  background: var(--jp-webmcp-err-soft);
+}
+
+.jp-webmcp-walkthrough-statusTitle {
+  font-weight: 600;
+  color: var(--jp-ui-font-color0, var(--jp-ui-font-color1));
+}
+
+.jp-webmcp-walkthrough-statusDetail {
+  margin-top: 3px;
+  color: var(--jp-ui-font-color2);
+  overflow-wrap: anywhere;
+}
+
+.jp-webmcp-walkthrough-output {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--jp-layout-color0, var(--jp-layout-color1));
+  border: 1px solid var(--jp-webmcp-border);
+  font-family: var(--jp-code-font-family);
+  font-size: 10.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 120px;
+  overflow: auto;
+}
+
+.jp-webmcp-walkthrough-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.jp-webmcp-walkthrough-primary {
+  flex: 1 1 100%;
+}
+
+/* =========================================================================
+ * Notebook-top walkthrough ribbon (`NotebookPanel.contentHeader`)
+ * ========================================================================= */
+.jp-webmcp-WalkthroughRibbon {
+  box-sizing: border-box;
+  min-height: 44px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--jp-webmcp-border);
+  background: color-mix(in srgb, var(--jp-webmcp-accent) 8%, var(--jp-layout-color1));
+}
+
+.jp-webmcp-ribbon-inner {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  font-size: var(--jp-ui-font-size1);
+  color: var(--jp-ui-font-color1);
+}
+
+.jp-webmcp-ribbon-inner[data-phase="collapsed"] {
+  flex-direction: row;
+  justify-content: flex-end;
+  padding: 4px 8px;
+}
+
+.jp-webmcp-ribbon-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.jp-webmcp-ribbon-text {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--jp-ui-font-color0, var(--jp-ui-font-color1));
+}
+
+.jp-webmcp-ribbon-output {
+  font-family: var(--jp-code-font-family);
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--jp-webmcp-ok-soft);
+  color: var(--jp-webmcp-ok);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jp-webmcp-ribbon-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.jp-webmcp-ribbon-close {
+  min-width: 28px;
+  font-size: 14px;
+  line-height: 1;
+  padding: 3px 6px;
+}
+
+/* =========================================================================
+ * Tabs & shared buttons
+ * ========================================================================= */
+.jp-webmcp-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--jp-webmcp-radius-md);
+  background: var(--jp-webmcp-surface-subtle);
+  border: 1px solid var(--jp-webmcp-border);
+}
+
+.jp-webmcp-tab {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  border-color: transparent;
+  background: transparent;
+  padding: 5px 6px;
+  font-weight: 600;
+}
+
+.jp-webmcp-tab:hover {
+  background: color-mix(in srgb, var(--jp-layout-color1) 70%, transparent);
+}
+
+.jp-webmcp-tab.jp-mod-selected {
+  background: var(--jp-webmcp-surface);
+  color: var(--jp-ui-font-color0, var(--jp-ui-font-color1));
+  border-color: var(--jp-webmcp-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.jp-webmcp-tab.jp-mod-selected:hover {
+  background: var(--jp-webmcp-surface);
+  filter: none;
+}
+
+.jp-webmcp-tabCount {
+  font-family: var(--jp-code-font-family);
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--jp-webmcp-accent-soft);
+  color: var(--jp-webmcp-accent);
+}
+
+.jp-webmcp-Panel-section {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.jp-webmcp-btn {
+  font-size: var(--jp-ui-font-size0, 11.5px);
+  font-weight: 500;
+  border: 1px solid var(--jp-webmcp-border-strong);
+  background: var(--jp-webmcp-surface);
+  color: var(--jp-ui-font-color1);
+  border-radius: var(--jp-webmcp-radius-sm);
+  padding: 5px 9px;
+  cursor: pointer;
+  line-height: 1.3;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.jp-webmcp-btn:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--jp-webmcp-surface-subtle);
+  border-color: var(--jp-webmcp-accent);
+}
+
+.jp-webmcp-btn:disabled,
+.jp-webmcp-btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.jp-webmcp-btn-primary {
+  background: var(--jp-webmcp-accent);
+  border-color: var(--jp-webmcp-accent);
+  color: var(--jp-webmcp-accent-ink);
+  font-weight: 600;
+}
+
+.jp-webmcp-btn-primary:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--jp-webmcp-accent-hover);
+  border-color: var(--jp-webmcp-accent-hover);
+  color: var(--jp-webmcp-accent-ink);
+}
+
+.jp-webmcp-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--jp-ui-font-color2);
+}
+
+.jp-webmcp-btn-ghost:hover:not(:disabled) {
+  background: var(--jp-webmcp-surface-subtle);
+  border-color: var(--jp-webmcp-border);
+  color: var(--jp-ui-font-color1);
+}
+
+.jp-webmcp-btn.jp-mod-selected {
+  background: var(--jp-webmcp-accent);
+  color: var(--jp-webmcp-accent-ink);
+  border-color: var(--jp-webmcp-accent);
+}
+
+.jp-webmcp-btn.jp-mod-selected:hover {
+  background: var(--jp-webmcp-accent-hover);
+  border-color: var(--jp-webmcp-accent-hover);
+  color: var(--jp-webmcp-accent-ink);
+}
+
+/* Keep the segmented tab bar quiet and elevated so primary CTAs stand out. */
+.jp-webmcp-tab.jp-mod-selected {
+  background: var(--jp-webmcp-surface);
+  color: var(--jp-ui-font-color0, var(--jp-ui-font-color1));
+  border-color: var(--jp-webmcp-border-strong);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.jp-webmcp-tab.jp-mod-selected:hover {
+  background: var(--jp-webmcp-surface);
+  color: var(--jp-ui-font-color0, var(--jp-ui-font-color1));
+  border-color: var(--jp-webmcp-border-strong);
+}
+
+.jp-webmcp-btn:focus-visible,
+.jp-webmcp-thread:focus-visible,
+.jp-webmcp-activity-row:focus-visible,
+.jp-webmcp-accessRow:focus-visible,
+.jp-webmcp-StatusItem:focus-visible,
+.jp-webmcp-proposal-reason:focus-visible,
+.jp-webmcp-notebookAccess-select:focus-visible,
+.jp-webmcp-diffToggle:focus-visible,
+.jp-webmcp-outputProvenance:focus-visible {
+  outline: 2px solid var(--jp-webmcp-accent);
+  outline-offset: 2px;
+}
+
+/* =========================================================================
+ * Comments section
+ * ========================================================================= */
+.jp-webmcp-addComment {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  font-weight: 600;
 }
 
 .jp-webmcp-commentHelp {
   margin-bottom: 10px;
   color: var(--jp-ui-font-color2);
   font-size: var(--jp-ui-font-size0, 11px);
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .jp-webmcp-filters {
   display: flex;
   gap: 4px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   flex-wrap: wrap;
 }
 
 .jp-webmcp-empty {
   color: var(--jp-ui-font-color2);
-  padding: 8px 0;
+  font-size: var(--jp-ui-font-size0, 11.5px);
+  padding: 12px 10px;
+  border: 1px dashed var(--jp-webmcp-border);
+  border-radius: var(--jp-webmcp-radius-md);
+  text-align: center;
+  line-height: 1.5;
 }
 
 .jp-webmcp-threads {
@@ -127,31 +677,35 @@
 }
 
 .jp-webmcp-thread {
-  border: 1px solid var(--jp-border-color2);
-  border-radius: 4px;
-  padding: 8px;
+  background: var(--jp-webmcp-surface);
+  border: 1px solid var(--jp-webmcp-border);
+  border-left: 3px solid var(--jp-webmcp-accent);
+  border-radius: var(--jp-webmcp-radius-md);
+  padding: 9px 10px;
   margin: 0;
   cursor: pointer;
 }
 
 .jp-webmcp-thread:hover {
-  background: var(--jp-layout-color2);
+  background: var(--jp-webmcp-surface-subtle);
 }
 
 .jp-webmcp-thread-header {
   font-weight: 600;
+  font-size: var(--jp-ui-font-size0, 11.5px);
   margin-bottom: 4px;
 }
 
 .jp-webmcp-anchorText {
   font-family: var(--jp-code-font-family);
   font-size: var(--jp-ui-font-size0, 11px);
-  background: var(--jp-layout-color2);
-  padding: 4px;
-  border-radius: 4px;
+  background: var(--jp-webmcp-surface-subtle);
+  border: 1px solid var(--jp-webmcp-border);
+  padding: 5px 7px;
+  border-radius: var(--jp-webmcp-radius-sm);
   white-space: pre-wrap;
   overflow-x: auto;
-  margin: 4px 0;
+  margin: 4px 0 6px;
 }
 
 .jp-webmcp-message {
@@ -159,101 +713,110 @@
 }
 
 .jp-webmcp-author {
-  font-size: var(--jp-ui-font-size0, 11px);
+  font-size: 10.5px;
   color: var(--jp-ui-font-color2);
 }
 
 .jp-webmcp-body {
   white-space: pre-wrap;
   word-break: break-word;
+  line-height: 1.45;
 }
 
 .jp-webmcp-orphan,
 .jp-webmcp-changed {
-  font-size: var(--jp-ui-font-size0, 11px);
-  color: var(--jp-warn-color1);
+  font-size: 10.5px;
+  color: var(--jp-webmcp-warn);
   margin-left: 4px;
 }
 
 .jp-webmcp-actions {
   display: flex;
-  gap: 4px;
-  margin-top: 6px;
+  gap: 5px;
+  margin-top: 8px;
+  flex-wrap: wrap;
 }
 
-.jp-webmcp-btn {
+/* =========================================================================
+ * Access section
+ * ========================================================================= */
+.jp-webmcp-notebookAccess {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  background: var(--jp-webmcp-surface);
+  border: 1px solid var(--jp-webmcp-border);
+  border-radius: var(--jp-webmcp-radius-md);
+}
+
+.jp-webmcp-notebookAccess-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jp-webmcp-notebookAccess-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--jp-code-font-family);
   font-size: var(--jp-ui-font-size0, 11px);
-  border: 1px solid var(--jp-border-color1);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jp-webmcp-notebookAccess-select {
+  flex: 0 0 auto;
+  font-size: var(--jp-ui-font-size0, 11px);
   background: var(--jp-layout-color1);
   color: var(--jp-ui-font-color1);
-  border-radius: 3px;
-  padding: 2px 6px;
-  cursor: pointer;
+  border: 1px solid var(--jp-webmcp-border-strong);
+  border-radius: var(--jp-webmcp-radius-sm);
+  padding: 4px 6px;
 }
 
-.jp-webmcp-btn.jp-mod-selected {
-  background: var(--jp-brand-color1);
-  color: var(--jp-ui-inverse-font-color1, #fff);
-  border-color: var(--jp-brand-color1);
+.jp-webmcp-notebookAccess-apply {
+  align-self: flex-start;
 }
 
-.jp-webmcp-btn:hover {
-  background: var(--jp-layout-color2);
-}
-
-.jp-webmcp-btn.jp-mod-selected:hover {
-  background: var(--jp-brand-color1);
-  filter: brightness(1.08);
-}
-
-.jp-webmcp-btn:focus-visible,
-.jp-webmcp-thread:focus-visible,
-.jp-webmcp-activity-row:focus-visible,
-.jp-webmcp-accessRow:focus-visible {
-  outline: 2px solid var(--jp-brand-color1);
-  outline-offset: 1px;
-}
-
-/*
- * The Access section (`src/access/panel.tsx`): every cell of the current
- * notebook, its effective agent-access level, clickable to jump to the
- * cell, and a control that cycles it. The left-edge accent mirrors the
- * per-cell markers in `.jp-webmcp-access-read` / `.jp-webmcp-access-none`
- * above, so the panel and the notebook agree on what "restricted" looks
- * like.
- */
 .jp-webmcp-accessList {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .jp-webmcp-accessRow {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 6px;
-  border-radius: 3px;
-  border-left: 2px solid transparent;
+  padding: 6px 8px;
+  background: var(--jp-webmcp-surface);
+  border: 1px solid var(--jp-webmcp-border);
+  border-left: 3px solid transparent;
+  border-radius: var(--jp-webmcp-radius-sm);
   cursor: pointer;
 }
 
 .jp-webmcp-accessRow:hover {
-  background: var(--jp-layout-color2);
+  background: var(--jp-webmcp-surface-subtle);
 }
 
 .jp-webmcp-accessRow-read {
-  border-left-color: var(--jp-warn-color1);
+  border-left-color: var(--jp-webmcp-warn);
 }
 
 .jp-webmcp-accessRow-none {
-  border-left-color: var(--jp-error-color1);
-  opacity: 0.85;
+  border-left-color: var(--jp-webmcp-err);
+  opacity: 0.9;
 }
 
 .jp-webmcp-accessIndex {
   flex: 0 0 auto;
-  font-size: var(--jp-ui-font-size0, 11px);
+  font-family: var(--jp-code-font-family);
+  font-size: 10.5px;
   color: var(--jp-ui-font-color2);
   min-width: 1.5em;
 }
@@ -270,7 +833,7 @@
 
 .jp-webmcp-accessHistory {
   flex: 0 0 auto;
-  font-size: var(--jp-ui-font-size0, 11px);
+  font-size: 10px;
   color: var(--jp-ui-font-color2);
   white-space: nowrap;
 }
@@ -279,97 +842,87 @@
   flex: 0 0 auto;
 }
 
-/*
- * The notebook-level control at the top of the same Access section: the
- * current notebook's own agent-access level plus the apply-to-all-cells
- * bulk toggle, in the same row language as the per-cell list beneath it.
- */
-.jp-webmcp-notebookAccess {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 5px 6px;
-  margin-bottom: 6px;
-  border-bottom: 1px solid var(--jp-border-color2);
-}
-
-.jp-webmcp-notebookAccess-row {
-  display: flex;
+/* =========================================================================
+ * Status bar item & diagnostics popup
+ * ========================================================================= */
+.jp-webmcp-StatusItem {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.jp-webmcp-notebookAccess-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-family: var(--jp-code-font-family);
-  font-size: var(--jp-ui-font-size0, 11px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.jp-webmcp-notebookAccess-select {
-  flex: 0 0 auto;
-  font-size: var(--jp-ui-font-size0, 11px);
-  background: var(--jp-layout-color1);
-  color: var(--jp-ui-font-color1);
-  border: 1px solid var(--jp-border-color1);
-  border-radius: 3px;
-  padding: 2px 4px;
-}
-
-.jp-webmcp-notebookAccess-apply {
-  align-self: flex-start;
-}
-
-.jp-webmcp-StatusItem {
   cursor: pointer;
   font-size: var(--jp-ui-font-size1);
-  padding: 0 6px;
+  font-weight: 500;
+  padding: 0 8px;
+  border-radius: 3px;
   color: var(--jp-ui-font-color1);
 }
 
-/*
- * The status-bar diagnostics popup.
- *
- * JupyterLab's `showPopup` host measures its geometry before the body has
- * laid out, so a tall body can overflow the host's painted area and render
- * over the notebook underneath. Two defences, both here: this element paints
- * its own opaque background and border (so it is never see-through even if
- * the host mis-sizes), and it bounds its own height and scrolls (so it does
- * not grow past what the host reserved in the first place).
- */
+.jp-webmcp-StatusItem::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--jp-ui-font-color3, #888);
+  flex-shrink: 0;
+}
+
+.jp-webmcp-StatusItem-ready::before {
+  background: var(--jp-webmcp-ok);
+}
+
+.jp-webmcp-StatusItem-live::before {
+  background: var(--jp-webmcp-agent-color);
+}
+
+.jp-webmcp-StatusItem-unavailable::before {
+  background: var(--jp-webmcp-warn);
+}
+
+.jp-webmcp-StatusItem-error::before {
+  background: var(--jp-webmcp-err);
+}
+
 .jp-webmcp-StatusPopup {
   box-sizing: border-box;
   min-width: 260px;
-  max-width: 380px;
-  max-height: min(60vh, 420px);
+  max-width: min(390px, calc(100vw - 16px));
+  max-height: min(65vh, 460px);
   overflow-y: auto;
-  padding: 10px 12px;
-  font-size: var(--jp-ui-font-size0, 11px);
+  padding: 12px 14px;
+  font-size: var(--jp-ui-font-size0, 11.5px);
   color: var(--jp-ui-font-color1);
-  background: var(--jp-layout-color1);
-  border: 1px solid var(--jp-border-color1);
-  border-radius: 4px;
-  box-shadow: var(--jp-elevation-z6, 0 6px 16px rgb(0 0 0 / 24%));
+  background: var(--jp-webmcp-surface);
+  border: 1px solid var(--jp-webmcp-border-strong);
+  border-radius: var(--jp-webmcp-radius-md);
+  box-shadow: var(--jp-elevation-z6, 0 8px 24px rgb(0 0 0 / 24%));
 }
 
 .jp-webmcp-StatusPopup-availability {
   font-weight: 600;
   margin-bottom: 6px;
   line-height: 1.5;
+  color: var(--jp-ui-font-color0, var(--jp-ui-font-color1));
 }
 
 .jp-webmcp-StatusPopup-note {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   color: var(--jp-ui-font-color2);
   line-height: 1.5;
 }
 
+.jp-webmcp-StatusPopup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--jp-webmcp-border);
+}
+
 .jp-webmcp-StatusPopup-error {
   margin-bottom: 8px;
-  color: var(--jp-error-color1);
+  color: var(--jp-webmcp-err);
   overflow-wrap: anywhere;
 }
 
@@ -386,17 +939,16 @@
   margin-top: 0;
 }
 
-/* 22 tool names as one tall column is a wall; two columns reads at a glance. */
 .jp-webmcp-StatusPopup-tools {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 12px;
+  gap: 1px 12px;
   margin: 0;
   padding: 0;
   list-style: none;
   font-family: var(--jp-code-font-family);
   font-size: 10px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .jp-webmcp-StatusPopup-tools li {
@@ -428,11 +980,11 @@
 }
 
 .jp-webmcp-StatusPopup-ok {
-  color: var(--jp-success-color1, #2e7d32);
+  color: var(--jp-webmcp-ok);
 }
 
 .jp-webmcp-StatusPopup-err {
-  color: var(--jp-error-color1);
+  color: var(--jp-webmcp-err);
 }
 
 .jp-webmcp-StatusPopup-empty {
@@ -440,35 +992,24 @@
   font-style: italic;
 }
 
+/* =========================================================================
+ * In-notebook markers, presence, activity, and inline proposals
+ * ========================================================================= */
 .jp-Cell.jp-webmcp-hasComments > .jp-Cell-inputWrapper {
-  box-shadow: inset 2px 0 0 0 var(--jp-brand-color1);
+  box-shadow: inset 3px 0 0 0 var(--jp-webmcp-accent);
 }
 
-/*
- * Per-cell agent access markers (`src/access/markers.ts`): a subtle,
- * persistent `box-shadow: inset` on the input wrapper, in the same style as
- * `.jp-webmcp-hasComments` above, so restricted cells are visible at a
- * glance without ever shifting layout. A cell with the default `write`
- * access gets no marker at all, matching a notebook that predates this
- * feature.
- */
 .jp-Cell.jp-webmcp-access-read > .jp-Cell-inputWrapper {
-  box-shadow: inset 2px 0 0 0 var(--jp-warn-color1);
+  box-shadow: inset 3px 0 0 0 var(--jp-webmcp-warn);
 }
 
 .jp-Cell.jp-webmcp-access-none > .jp-Cell-inputWrapper {
-  box-shadow: inset 2px 0 0 0 var(--jp-error-color1);
+  box-shadow: inset 3px 0 0 0 var(--jp-webmcp-err);
   opacity: 0.85;
 }
 
-/*
- * Brief highlight applied to a `.jp-OutputArea-child` when navigating to an
- * output-anchored review thread (SPEC §36: "scrolls output into view for
- * output comments"). Added on navigation and removed automatically a couple
- * of seconds later; presentation only.
- */
 .jp-webmcp-outputHighlight {
-  outline: 2px solid var(--jp-brand-color1);
+  outline: 2px solid var(--jp-webmcp-accent);
   outline-offset: 2px;
   transition: outline-color 0.2s ease-in-out;
 }
@@ -477,22 +1018,24 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--jp-border-color2);
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  background: var(--jp-webmcp-surface);
+  border: 1px solid var(--jp-webmcp-border);
+  border-radius: var(--jp-webmcp-radius-md);
 }
 
 .jp-webmcp-participant {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: 7px;
 }
 
 .jp-webmcp-swatch {
   display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-top: 3px;
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
   border-radius: 50%;
   flex: 0 0 auto;
 }
@@ -503,6 +1046,7 @@
 
 .jp-webmcp-participant-name {
   font-weight: 600;
+  font-size: 12px;
 }
 
 .jp-webmcp-participant-status {
@@ -516,20 +1060,22 @@
 .jp-webmcp-timeline {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .jp-webmcp-activity-row {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  padding: 4px 2px;
-  border-radius: 3px;
+  padding: 6px 8px;
+  border-radius: var(--jp-webmcp-radius-sm);
+  background: var(--jp-webmcp-surface);
+  border: 1px solid var(--jp-webmcp-border);
   cursor: pointer;
 }
 
 .jp-webmcp-activity-row:hover {
-  background: var(--jp-layout-color2);
+  background: var(--jp-webmcp-surface-subtle);
 }
 
 .jp-webmcp-activity-failed {
@@ -538,43 +1084,39 @@
 
 .jp-webmcp-activity-time {
   flex: 0 0 auto;
-  font-size: var(--jp-ui-font-size0, 11px);
+  font-family: var(--jp-code-font-family);
+  font-size: 10px;
   color: var(--jp-ui-font-color3, var(--jp-ui-font-color2));
   min-width: 3.5em;
 }
 
 .jp-webmcp-activity-chip {
   flex: 0 0 auto;
-  font-size: var(--jp-ui-font-size0, 11px);
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: var(--jp-layout-color2);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--jp-webmcp-surface-subtle);
   color: var(--jp-ui-font-color1);
 }
 
 .jp-webmcp-activity-chip-write,
 .jp-webmcp-activity-chip-run {
   background: var(--jp-webmcp-agent-color);
-  color: var(--jp-ui-inverse-font-color1, #fff);
+  color: #fff;
 }
 
 .jp-webmcp-activity-summary {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: var(--jp-ui-font-size0, 11px);
 }
 
 .jp-webmcp-activity-failed .jp-webmcp-activity-summary {
   font-style: italic;
 }
 
-/*
- * Left-edge presence marker on a cell, mirroring `.jp-webmcp-hasComments`
- * above: a `box-shadow: inset` on the input wrapper so it can never shift
- * layout. The transition lives on the wrapper itself (not on the marker
- * class), so removing the marker class actually fades the shadow out
- * instead of cutting it off. Intensity/style varies subtly by kind.
- */
 .jp-Cell > .jp-Cell-inputWrapper {
   transition: box-shadow 3.5s ease-out;
 }
@@ -620,151 +1162,179 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .jp-Cell.jp-webmcp-activity-run > .jp-Cell-inputWrapper {
-    animation: none;
-  }
-}
-
-/*
- * The targeted-cell halo (`src/activity/markers.ts`): a brief, calm ring
- * around the whole cell while a tool call still looks in-flight, distinct
- * from the longer, fainter left-edge "recently touched" fade above (which
- * keeps decorating the cell for several seconds after this halo is gone).
- */
 .jp-Cell.jp-webmcp-halo {
   outline: 2px solid color-mix(in srgb, var(--jp-webmcp-agent-color) 60%, transparent);
   outline-offset: 2px;
-  border-radius: 3px;
+  border-radius: 4px;
   transition: outline-color 0.6s ease-out;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .jp-Cell.jp-webmcp-halo {
-    transition: none;
-  }
-}
-
-/* The small row holding a cell's state badge and diff toggle. */
 .jp-webmcp-cellRow {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 4px;
-  min-height: 18px;
+  padding: 3px 6px;
+  min-height: 22px;
+  flex-wrap: wrap;
 }
 
 .jp-webmcp-cellState {
-  font-size: var(--jp-ui-font-size0, 11px);
-  padding: 1px 6px;
-  border-radius: 8px;
-  color: var(--jp-ui-inverse-font-color1, #fff);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fff;
   background: var(--jp-webmcp-agent-color);
-  opacity: 0.9;
+  opacity: 0.94;
   transition: opacity 1.2s ease-out;
 }
 
 .jp-webmcp-cellState-succeeded {
-  background: var(--jp-success-color1, #4caf50);
+  background: var(--jp-webmcp-ok);
 }
 
 .jp-webmcp-cellState-failed {
-  background: var(--jp-error-color1);
+  background: var(--jp-webmcp-err);
   cursor: pointer;
 }
 
 .jp-webmcp-cellState-failed:hover {
-  filter: brightness(1.1);
+  filter: brightness(1.08);
 }
 
 .jp-webmcp-cellState.jp-webmcp-cellstate-fading {
   opacity: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .jp-webmcp-cellState {
-    transition: none;
-  }
-}
-
 .jp-webmcp-diffToggle {
-  font-size: var(--jp-ui-font-size0, 11px);
-  border: 1px solid var(--jp-border-color1);
-  background: var(--jp-layout-color1);
-  color: var(--jp-ui-font-color2);
-  border-radius: 8px;
-  padding: 1px 6px;
+  font-family: var(--jp-code-font-family);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--jp-webmcp-border-strong);
+  background: var(--jp-webmcp-surface);
+  color: var(--jp-webmcp-accent);
+  border-radius: 999px;
+  padding: 2px 9px;
   cursor: pointer;
 }
 
 .jp-webmcp-diffToggle:hover {
-  background: var(--jp-layout-color2);
-  color: var(--jp-ui-font-color1);
+  background: var(--jp-webmcp-accent-soft);
+  border-color: var(--jp-webmcp-accent);
 }
 
-/*
- * The Propose-mode inline banner (`src/propose/markers.ts`): a pending
- * proposal's before/after diff plus Accept/Deny, rendered directly under
- * the cell it targets. Unlike the `±N changed` popover, this is not a
- * floating layer and does not dismiss on an outside click — it is meant to
- * stay put until the human actually decides.
- */
+/* =========================================================================
+ * Propose-mode inline diff review card (`src/propose/markers.ts`)
+ * ========================================================================= */
 .jp-webmcp-proposal {
-  border: 1px solid var(--jp-webmcp-agent-color);
-  border-radius: 4px;
-  margin: 4px 12px 8px;
-  padding: 6px 8px;
-  background: color-mix(in srgb, var(--jp-webmcp-agent-color) 6%, var(--jp-layout-color1));
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--jp-webmcp-agent-color) 55%, var(--jp-webmcp-border));
+  border-left: 4px solid var(--jp-webmcp-agent-color);
+  border-radius: var(--jp-webmcp-radius-md);
+  margin: 8px 12px 10px 64px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--jp-webmcp-agent-color) 6%, var(--jp-webmcp-surface));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  max-width: calc(100% - 24px);
+}
+
+.jp-webmcp-proposal-example {
+  border-color: color-mix(in srgb, var(--jp-webmcp-accent) 50%, var(--jp-webmcp-border));
+  border-left-color: var(--jp-webmcp-accent);
+  background: color-mix(in srgb, var(--jp-webmcp-accent) 6%, var(--jp-webmcp-surface));
 }
 
 .jp-webmcp-proposal-header {
-  font-size: var(--jp-ui-font-size0, 11px);
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.jp-webmcp-proposal-title {
+  font-size: 12px;
+  font-weight: 700;
   color: var(--jp-webmcp-agent-color);
-  margin-bottom: 4px;
+}
+
+.jp-webmcp-proposal-example .jp-webmcp-proposal-title {
+  color: var(--jp-webmcp-accent);
+}
+
+.jp-webmcp-proposal-stats {
+  font-family: var(--jp-code-font-family);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--jp-webmcp-surface);
+  border: 1px solid var(--jp-webmcp-border);
+  color: var(--jp-ui-font-color2);
+}
+
+.jp-webmcp-proposal-summary {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--jp-ui-font-color2);
+  margin-bottom: 8px;
 }
 
 .jp-webmcp-proposal-diff {
-  margin-bottom: 6px;
+  margin-bottom: 10px;
 }
 
 .jp-webmcp-proposal-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .jp-webmcp-proposal-accept {
-  background: var(--jp-success-color1, #4caf50);
-  color: var(--jp-ui-inverse-font-color1, #fff);
-  border-color: var(--jp-success-color1, #4caf50);
+  background: var(--jp-webmcp-ok);
+  color: #fff;
+  border-color: var(--jp-webmcp-ok);
   font-weight: 600;
+  padding: 6px 14px;
+}
+
+.jp-webmcp-proposal-accept:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--jp-webmcp-ok) 88%, #000);
+  border-color: color-mix(in srgb, var(--jp-webmcp-ok) 88%, #000);
+  color: #fff;
 }
 
 .jp-webmcp-proposal-deny {
-  background: var(--jp-error-color1);
-  color: var(--jp-ui-inverse-font-color1, #fff);
-  border-color: var(--jp-error-color1);
+  background: var(--jp-webmcp-err);
+  color: #fff;
+  border-color: var(--jp-webmcp-err);
   font-weight: 600;
+  padding: 6px 14px;
+}
+
+.jp-webmcp-proposal-deny:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--jp-webmcp-err) 88%, #000);
+  border-color: color-mix(in srgb, var(--jp-webmcp-err) 88%, #000);
+  color: #fff;
 }
 
 .jp-webmcp-proposal-reason {
-  flex: 1 1 auto;
-  min-width: 120px;
-  font-size: var(--jp-ui-font-size0, 11px);
-  border: 1px solid var(--jp-border-color1);
-  border-radius: 3px;
-  padding: 2px 6px;
-  background: var(--jp-layout-color1);
+  flex: 1 1 180px;
+  min-width: 140px;
+  font-size: 12px;
+  border: 1px solid var(--jp-webmcp-border-strong);
+  border-radius: var(--jp-webmcp-radius-sm);
+  padding: 6px 9px;
+  background: var(--jp-webmcp-surface);
   color: var(--jp-ui-font-color1);
 }
 
-/* Output provenance line (SPEC: "generated by run … via agent"). */
 .jp-webmcp-outputProvenance {
-  font-size: var(--jp-ui-font-size0, 11px);
+  font-size: 11px;
   color: var(--jp-ui-font-color2);
-  padding: 2px 6px;
+  padding: 3px 6px;
   cursor: pointer;
 }
 
@@ -773,21 +1343,19 @@
   text-decoration: underline;
 }
 
-/*
- * The floating popover primitive (`src/ui/popover.ts`). One implementation
- * used for the diff expansion, the failed-run detail, and the "Ask
- * about..." handoffs.
- */
+/* =========================================================================
+ * Floating popovers & unified diff block
+ * ========================================================================= */
 .jp-webmcp-Popover {
   position: fixed;
   z-index: 10500;
-  max-width: 360px;
-  background: var(--jp-layout-color1);
+  max-width: min(380px, calc(100vw - 16px));
+  background: var(--jp-webmcp-surface);
   color: var(--jp-ui-font-color1);
-  border: 1px solid var(--jp-border-color1);
-  border-radius: 6px;
-  box-shadow: var(--jp-elevation-z6, 0 4px 16px rgba(0, 0, 0, 0.3));
-  padding: 10px;
+  border: 1px solid var(--jp-webmcp-border-strong);
+  border-radius: var(--jp-webmcp-radius-md);
+  box-shadow: var(--jp-elevation-z6, 0 8px 24px rgba(0, 0, 0, 0.28));
+  padding: 12px;
   font-size: var(--jp-ui-font-size1);
   opacity: 0;
   transform: translateY(-4px) scale(0.98);
@@ -801,67 +1369,73 @@
   transform: translateY(0) scale(1);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .jp-webmcp-Popover {
-    transition: none;
-    transform: none;
-  }
-}
-
 .jp-webmcp-Popover:focus {
   outline: none;
 }
 
 .jp-webmcp-Ask-heading {
-  font-weight: 600;
-  margin-bottom: 4px;
+  font-weight: 700;
+  margin-bottom: 5px;
+  color: var(--jp-ui-font-color0, var(--jp-ui-font-color1));
 }
 
 .jp-webmcp-Ask-body {
-  margin: 0 0 6px 0;
+  margin: 0 0 8px 0;
+  line-height: 1.45;
 }
 
 .jp-webmcp-Ask-quote,
 .jp-webmcp-diffBlock {
   font-family: var(--jp-code-font-family);
-  font-size: var(--jp-ui-font-size0, 11px);
-  background: var(--jp-layout-color2);
-  border-radius: 4px;
-  padding: 6px;
-  max-height: 220px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  background: var(--jp-webmcp-surface-subtle);
+  border: 1px solid var(--jp-webmcp-border);
+  border-radius: var(--jp-webmcp-radius-sm);
+  padding: 6px 0;
+  max-height: 240px;
   overflow: auto;
+  white-space: pre;
+  margin: 0 0 8px 0;
+}
+
+.jp-webmcp-Ask-quote {
+  padding: 7px 9px;
   white-space: pre-wrap;
   word-break: break-word;
-  margin: 0 0 6px 0;
 }
 
 .jp-webmcp-Ask-note {
   font-size: var(--jp-ui-font-size0, 11px);
   color: var(--jp-ui-font-color2);
   margin: 0 0 8px 0;
+  line-height: 1.45;
 }
 
 .jp-webmcp-Ask-close {
-  background: var(--jp-brand-color1);
-  color: var(--jp-ui-inverse-font-color1, #fff);
-  border-color: var(--jp-brand-color1);
+  background: var(--jp-webmcp-accent);
+  color: var(--jp-webmcp-accent-ink);
+  border-color: var(--jp-webmcp-accent);
 }
 
 .jp-webmcp-diffLine {
-  white-space: pre-wrap;
+  padding: 1px 10px;
+  white-space: pre;
+  min-width: max-content;
 }
 
 .jp-webmcp-diffLine-added {
-  background: color-mix(in srgb, var(--jp-success-color1, #4caf50) 18%, transparent);
+  background: var(--jp-webmcp-ok-soft);
+  color: var(--jp-webmcp-ok);
+  font-weight: 600;
 }
 
 .jp-webmcp-diffLine-removed {
-  background: color-mix(in srgb, var(--jp-error-color1) 18%, transparent);
+  background: var(--jp-webmcp-err-soft);
+  color: var(--jp-webmcp-err);
   text-decoration: line-through;
-  opacity: 0.85;
 }
 
-/* The ambient "Ask about this output" chip and its popover shell. */
 .jp-webmcp-AskChip-Popover {
   padding: 4px;
   background: transparent;
@@ -870,17 +1444,236 @@
 }
 
 .jp-webmcp-AskChip {
-  font-size: var(--jp-ui-font-size0, 11px);
-  border: 1px solid var(--jp-brand-color1);
-  background: var(--jp-layout-color1);
-  color: var(--jp-brand-color1);
-  border-radius: 12px;
-  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--jp-webmcp-accent);
+  background: var(--jp-webmcp-surface);
+  color: var(--jp-webmcp-accent);
+  border-radius: 999px;
+  padding: 4px 12px;
   cursor: pointer;
-  box-shadow: var(--jp-elevation-z2, 0 1px 4px rgba(0, 0, 0, 0.2));
+  box-shadow: var(--jp-elevation-z2, 0 2px 6px rgba(0, 0, 0, 0.18));
 }
 
 .jp-webmcp-AskChip:hover {
-  background: var(--jp-brand-color1);
-  color: var(--jp-ui-inverse-font-color1, #fff);
+  background: var(--jp-webmcp-accent);
+  color: var(--jp-webmcp-accent-ink);
+}
+
+/* =========================================================================
+ * Responsive phone & compact viewport layouts
+ * ========================================================================= */
+@media (max-width: 768px) {
+  .jp-webmcp-proposal {
+    margin: 8px 6px 10px;
+    padding: 9px 10px;
+    max-width: calc(100% - 12px);
+  }
+
+  .jp-webmcp-proposal-diff {
+    font-size: 11px;
+    max-height: 190px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .jp-webmcp-proposal-diff .jp-webmcp-diffLine {
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-width: 0;
+  }
+
+  .jp-webmcp-proposal-example .jp-webmcp-diffLine-context {
+    display: none;
+  }
+
+  .jp-webmcp-proposal-diff .jp-webmcp-diffLine {
+    padding: 3px 6px;
+    font: 12px/1.35 var(--jp-code-font-family);
+    overflow-wrap: anywhere;
+  }
+
+  .jp-webmcp-proposal-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .jp-webmcp-proposal-reason {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    min-width: 0;
+    width: 100%;
+    font-size: 16px;
+  }
+
+  .jp-webmcp-proposal-reason::placeholder {
+    font-size: 12px;
+  }
+
+  .jp-webmcp-proposal-actions > .jp-webmcp-btn,
+  .jp-webmcp-proposal-actions > .jp-webmcp-proposal-reason {
+    min-height: 40px;
+    box-sizing: border-box;
+  }
+
+  .jp-webmcp-btn {
+    min-height: 36px;
+    padding: 7px 11px;
+  }
+
+  .jp-webmcp-ribbon-inner {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .jp-webmcp-ribbon-copy {
+    flex: 1 1 auto;
+  }
+
+  .jp-webmcp-ribbon-actions .jp-webmcp-btn {
+    padding-inline: 6px;
+    white-space: normal;
+  }
+
+  .jp-webmcp-ribbon-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+    display: flex;
+    width: 100%;
+  }
+
+  .jp-webmcp-ribbon-actions .jp-webmcp-btn-primary {
+    flex: 1 1 auto;
+  }
+
+  .jp-webmcp-StatusPopup-tools {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  /*
+   * On phones, give the expanded Agent sidebar the full inner split-panel
+   * width (viewport minus the left and right 34px icon rails) using Lumino's
+   * own min-width negotiation, so the notebook is never squeezed into a narrow
+   * illegible sliver beside it. Collapsing via Close or a walkthrough action
+   * immediately restores the full-width notebook.
+   */
+  #jp-right-stack > .jp-webmcp-Panel {
+    min-width: calc(100vw - 68px) !important;
+  }
+}
+
+/* Keep JupyterLab controls reachable even when the menu is translated
+   or the user zooms in. Scope host layout changes to the guide and demo entry links. */
+@media (max-width: 640px) {
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-menu-panel {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-MainMenu {
+    width: max-content;
+  }
+
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-MainMenu .lm-MenuBar-item {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-main-statusbar {
+    padding-inline: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-main-statusbar .jp-StatusBar-Item {
+    margin: 0;
+    padding-inline: 3px;
+  }
+
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-main-statusbar .jp-StatusBar-TextItem {
+    font-size: 11px;
+  }
+
+  .jp-webmcp-ribbon-copy { gap: 4px; }
+  .jp-webmcp-ribbon-output { white-space: pre-wrap; }
+  .jp-webmcp-ribbon-inner[data-phase="pending"] .jp-webmcp-ribbon-text,
+  .jp-webmcp-ribbon-inner[data-phase="executed"] .jp-webmcp-ribbon-text {
+    display: none;
+  }
+
+  .jp-webmcp-Panel-body .jp-webmcp-tab {
+    min-width: 0;
+    padding-inline: 2px;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 375px) {
+  /* Drop the passive mode label before clipping any actionable status item. */
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-main-statusbar
+  .jp-StatusBar-Right > .jp-StatusBar-Item:not(.jp-mod-highlighted):has(> .jp-StatusBar-TextItem:not([role])) {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-MainMenu .lm-MenuBar-item {
+    padding-inline: 2px;
+  }
+
+  .jp-webmcp-proposal {
+    padding: 7px;
+    margin-inline: 0;
+    max-width: 100%;
+  }
+}
+
+@media (max-height: 575px) and (max-width: 768px) {
+  .jp-webmcp-ribbon-inner[data-phase="pending"] .jp-webmcp-ribbon-copy {
+    display: none;
+  }
+
+  .jp-webmcp-proposal-example .jp-webmcp-proposal-summary {
+    margin-bottom: 4px;
+    line-height: 1.25;
+  }
+}
+
+@media (max-height: 420px) and (max-width: 768px) {
+  .jp-webmcp-proposal-example .jp-webmcp-proposal-summary {
+    display: none;
+  }
+
+  .jp-webmcp-proposal-example {
+    padding-block: 4px;
+    margin-block: 3px;
+  }
+
+  .jp-webmcp-proposal-example .jp-webmcp-proposal-diff {
+    padding-block: 0;
+    margin-bottom: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-Cell.jp-webmcp-activity-run > .jp-Cell-inputWrapper {
+    animation: none;
+  }
+
+  .jp-Cell.jp-webmcp-halo,
+  .jp-webmcp-cellState,
+  .jp-webmcp-Popover,
+  .jp-webmcp-btn {
+    transition: none;
+  }
+
+  .jp-webmcp-Popover {
+    transform: none;
+  }
 }

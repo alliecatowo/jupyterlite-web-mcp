@@ -102,13 +102,26 @@ echo "==> building the JupyterLite site"
 rm -rf dist .jupyterlite.doit.db
 "$python" -m jupyterlite_core.app build --contents content --output-dir dist
 
-# Fail the build, instead of deploying a site with no extensions, if the
-# frontend extension or the Pyodide kernel did not make it into dist/.
+echo "==> installing the static landing page"
+cp site/index.html site/landing.css site/landing.js dist/
+
+# Fail the build, instead of deploying a site with no extensions or landing
+# assets, if any required artifact did not make it into dist/.
 for ext in jupyterlite-webmcp @jupyterlite/pyodide-kernel-extension; do
   if [ ! -f "dist/extensions/$ext/package.json" ]; then
     echo "ERROR: dist/extensions/$ext is missing; the site would ship without it" >&2
     exit 1
   fi
 done
+for asset in index.html landing.css landing.js; do
+  if [ ! -f "dist/$asset" ]; then
+    echo "ERROR: dist/$asset is missing; the landing page would be broken" >&2
+    exit 1
+  fi
+done
+if ! grep -q 'id="jupyter-config-data"' dist/index.html; then
+  echo "ERROR: dist/index.html is missing #jupyter-config-data required by /lab/index.html bootstrap" >&2
+  exit 1
+fi
 
 echo "==> done: dist/"

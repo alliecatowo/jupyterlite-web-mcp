@@ -22,13 +22,17 @@ import {
 } from '../jupyter/cells';
 import { ToolError, toolError } from '../jupyter/errors';
 import { IJupyterEnv } from '../jupyter/workspace';
-import { ProposalAlreadyPendingError, ProposeStore } from './store';
+import { ProposalAlreadyPendingError, ProposalOrigin, ProposeStore } from './store';
 
 export interface IProposeUpdateCellParams {
   notebookPath?: string | null;
   cellId: string;
   source: string;
   expectedSourceHash: string;
+  /** Defaults to `'agent'`; `'example'` marks the browser-only walkthrough proposal. */
+  origin?: ProposalOrigin;
+  /** Optional plain-language explanation shown in the inline review banner. */
+  summary?: string;
 }
 
 /** Result when the human accepted the proposal: identical shape to Direct mode's `updateCell` result, plus the proposal id. */
@@ -87,7 +91,9 @@ export async function proposeUpdateCell(
         before,
         after: params.source,
         expectedSourceHash: params.expectedSourceHash,
-        tool: 'jupyter_update_cell'
+        tool: 'jupyter_update_cell',
+        origin: params.origin,
+        summary: params.summary
       },
       signal
     );

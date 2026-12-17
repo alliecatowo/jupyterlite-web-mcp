@@ -68,7 +68,12 @@ function renderRow(panel: NotebookPanel, row: IAccessRow): JSX.Element {
             new Date(row.lastHistory.at).toLocaleDateString()}
         </span>
       ) : null}
-      <button className="jp-webmcp-btn jp-webmcp-accessToggle" onClick={cycle}>
+      <button
+        type="button"
+        className="jp-webmcp-btn jp-webmcp-accessToggle"
+        aria-label={`Cell ${row.index + 1} agent access: ${accessShortLabel(row.access)}. Click to cycle.`}
+        onClick={cycle}
+      >
         {accessShortLabel(row.access)}
       </button>
     </div>
@@ -134,6 +139,7 @@ export function AccessSection(props: IAccessSectionProps): JSX.Element {
         </div>
         {rows.length > 0 ? (
           <button
+            type="button"
             className="jp-webmcp-btn jp-webmcp-notebookAccess-apply"
             title={`Set every cell in this notebook to ${notebookAccessShortLabel(access)} for the agent.`}
             onClick={applyToAllCells}

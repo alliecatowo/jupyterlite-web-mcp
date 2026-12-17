@@ -41,6 +41,8 @@ export interface IActivityEvent {
   tool: string;
   /** The broad category this event falls into. */
   kind: ActivityKind;
+  /** A declined proposal completes the tool call without applying a write. */
+  proposalDenied?: true;
   /** Whether the underlying tool call succeeded. */
   ok: boolean;
   /** Structured error code, present only when `ok` is `false`. */
@@ -171,6 +173,9 @@ export class ActivityLog {
     const result = new Map<string, ActivityKind>();
     const cutoff = Date.now() - windowMs;
     for (const event of this._events) {
+      if (event.proposalDenied) {
+        continue;
+      }
       const at = Date.parse(event.at);
       if (isNaN(at) || at < cutoff) {
         continue;

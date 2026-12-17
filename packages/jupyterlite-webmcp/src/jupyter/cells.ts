@@ -265,10 +265,15 @@ export function snapshotCell(
   }
 
   const provenance = readCellMetadata(cell as unknown as IMetadataCell);
-  const lastEntry = provenance.history?.[provenance.history.length - 1];
-  if (lastEntry) {
-    snapshot.lastEditedBy = lastEntry.actor;
-    snapshot.lastEditedAt = lastEntry.at;
+  // Running a cell adds provenance but never changes who wrote the source.
+  const history = provenance.history ?? [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    const entry = history[i];
+    if (entry.action === 'edited' || entry.action === 'inserted') {
+      snapshot.lastEditedBy = entry.actor;
+      snapshot.lastEditedAt = entry.at;
+      break;
+    }
   }
 
   return snapshot;

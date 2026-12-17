@@ -29,6 +29,14 @@ function formatTime(iso: string): string {
   return d.toTimeString().slice(0, 8);
 }
 
+/** Optional callbacks connecting the status diagnostics popup to the Agent UI. */
+export interface IWebMCPStatusActions {
+  /** Reveals the right-sidebar Agent panel. */
+  openAgentPanel?: () => void;
+  /** Runs the deterministic browser-only example proposal walkthrough. */
+  stageExampleProposal?: () => void;
+}
+
 /**
  * A status-bar widget rendering a quiet summary of agent presence, and
  * opening a small diagnostics popover (availability, registered tools,
@@ -43,14 +51,26 @@ export class WebMCPStatus extends Widget {
    * touched cell id to its current 1-based index for nicer live-state text
    * (e.g. `'cell 6'` instead of `'a cell'`); the status line degrades
    * gracefully without it.
+   * @param actions Optional callbacks to reveal the Agent panel or start the
+   * local walkthrough from inside the diagnostics popover.
    */
-  constructor(registry: WebMCPRegistry, activity?: ActivityLog, tracker?: INotebookTracker) {
+  constructor(
+    registry: WebMCPRegistry,
+    activity?: ActivityLog,
+    tracker?: INotebookTracker,
+    actions?: IWebMCPStatusActions
+  ) {
     super();
     this._registry = registry;
     this._activity = activity ?? null;
     this._tracker = tracker ?? null;
+    this._actions = actions ?? {};
     this.addClass('jp-webmcp-StatusItem');
+    this.node.setAttribute('role', 'button');
+    this.node.tabIndex = 0;
+    this.node.setAttribute('aria-haspopup', 'dialog');
     this.node.addEventListener('click', this._onClick);
+    this.node.addEventListener('keydown', this._onKeyDown);
     registry.changed.connect(this._render, this);
     if (this._activity) {
       this._activity.changed.connect(this._onActivityChanged, this);
@@ -63,6 +83,7 @@ export class WebMCPStatus extends Widget {
       return;
     }
     this.node.removeEventListener('click', this._onClick);
+    this.node.removeEventListener('keydown', this._onKeyDown);
     if (this._liveTimer !== null) {
       clearTimeout(this._liveTimer);
       this._liveTimer = null;
@@ -124,6 +145,27 @@ export class WebMCPStatus extends Widget {
     // hovered tooltip on this status-bar item. Set the native `title`
     // attribute too so hovering the item actually shows something.
     this.node.title = title;
+    this.node.setAttribute('aria-label', `${text}. ${title}`);
+    this.node.classList.toggle('jp-webmcp-StatusItem-error', !!state.registrationError);
+    this.node.classList.toggle(
+      'jp-webmcp-StatusItem-unavailable',
+      !state.registrationError && !state.available
+    );
+    this.node.classList.toggle(
+      'jp-webmcp-StatusItem-live',
+      !state.registrationError && state.available && !!live
+    );
+    this.node.classList.toggle(
+      'jp-webmcp-StatusItem-ready',
+      !state.registrationError && state.available && !live
+    );
+  };
+
+  private _onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this._onClick();
+    }
   };
 
   private _onClick = (): void => {
@@ -153,7 +195,7 @@ export class WebMCPStatus extends Widget {
     const availability = document.createElement('div');
     availability.className = 'jp-webmcp-StatusPopup-availability';
     availability.textContent = state.registrationError
-      ? 'This page could not publish its notebook tools.'
+      ? 'Registration stopped after ' + state.toolCount + ' tools. The local example still works.'
       : state.available
         ? 'This page has published ' +
           state.toolNames.length +
@@ -170,6 +212,46 @@ export class WebMCPStatus extends Widget {
         'whether one is watching. You decide what any agent may touch, per cell ' +
         'and per notebook, from the Agent panel.';
       container.appendChild(note);
+    } else if (!state.available && !state.registrationError) {
+      const note = document.createElement('div');
+      note.className = 'jp-webmcp-StatusPopup-note';
+      note.textContent =
+        'Python execution (Pyodide), comments, access locks, and the built-in ' +
+        'local proposal walkthrough still work without a browser agent or API key.';
+      container.appendChild(note);
+    }
+
+    if (this._actions.openAgentPanel || this._actions.stageExampleProposal) {
+      const actionBar = document.createElement('div');
+      actionBar.className = 'jp-webmcp-StatusPopup-actions';
+
+      if (this._actions.openAgentPanel) {
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'jp-webmcp-btn';
+        openBtn.textContent = 'Open Agent panel';
+        openBtn.onclick = () => {
+          this._popup?.dispose();
+          this._popup = null;
+          this._actions.openAgentPanel?.();
+        };
+        actionBar.appendChild(openBtn);
+      }
+
+      if (this._actions.stageExampleProposal) {
+        const exampleBtn = document.createElement('button');
+        exampleBtn.type = 'button';
+        exampleBtn.className = 'jp-webmcp-btn jp-webmcp-btn-primary';
+        exampleBtn.textContent = 'Try example proposal';
+        exampleBtn.onclick = () => {
+          this._popup?.dispose();
+          this._popup = null;
+          this._actions.stageExampleProposal?.();
+        };
+        actionBar.appendChild(exampleBtn);
+      }
+
+      container.appendChild(actionBar);
     }
 
     if (state.registrationError) {
@@ -240,4 +322,5 @@ export class WebMCPStatus extends Widget {
   private _registry: WebMCPRegistry;
   private _activity: ActivityLog | null;
   private _tracker: INotebookTracker | null;
+  private _actions: IWebMCPStatusActions;
 }

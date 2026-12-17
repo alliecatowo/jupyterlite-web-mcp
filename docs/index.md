@@ -6,11 +6,12 @@ pageClass: jl-page
 sidebar: false
 ---
 
-<h1>Your notebook is already in the browser. Now your agent can be too.</h1>
-<p class="jl-lede">A JupyterLab and JupyterLite extension that lets a browser agent read, edit, run and review the live notebook through WebMCP. No server, no API keys.</p>
+<h1>Your notebook is already in the browser. Review proposed edits inline.</h1>
+<p class="jl-lede">A free, open-source JupyterLab and JupyterLite extension that lets a browser agent read, edit, run and review the live notebook through WebMCP—with a browser-only walkthrough you can try without an account, server, or API key.</p>
 <div class="jl-actions">
-  <a class="jl-primary" href="https://jupyterlite-web-mcp.vercel.app/lab/index.html">try the live demo</a>
+  <a class="jl-primary" href="https://jupyterlite-web-mcp.vercel.app/">try the live demo</a>
   <a href="./quickstart">get started</a>
+  <a href="./propose-mode">propose mode</a>
   <a href="./roadmap">roadmap</a>
 </div>
 
@@ -24,7 +25,7 @@ pip install jupyterlite-webmcp
 jupyter lab
 ```
 
-Published on [PyPI](https://pypi.org/project/jupyterlite-webmcp/). The extension only does something in a browser that exposes `document.modelContext`; elsewhere it stays out of the way. [Full install guide](/install).
+Published on [PyPI](https://pypi.org/project/jupyterlite-webmcp/). Try the [local walkthrough](/quickstart) without an account or API key. Connecting a browser agent requires `document.modelContext`. [Full install guide](/install).
 
 ## what it does
 
