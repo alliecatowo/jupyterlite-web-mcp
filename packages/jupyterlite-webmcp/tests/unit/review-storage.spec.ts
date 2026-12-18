@@ -252,3 +252,54 @@ describe('capThreadMessages', () => {
     expect(capped.omittedMessages).toBe(10 - capped.thread.messages.length);
   });
 });
+
+describe('ReviewStore: protect existing comments during writes', () => {
+  const anchor = { kind: 'cell', cellId: 'a' } as const;
+  const first = createThread(anchor, 'first', HUMAN_AUTHOR);
+  const second = createThread(anchor, 'second', HUMAN_AUTHOR);
+  const setup = () => {
+    const panel = makePanel([makeCell('a')], [first, second]);
+    const shared = panel.context.model.sharedModel;
+    const write = jest.spyOn(shared, 'setMetadata');
+    return { store: makeStore(), panel, shared, write };
+  };
+
+  it('never writes the empty display fallback after a failed read', () => {
+    const { store, panel, shared, write } = setup();
+    const read = jest.spyOn(shared, 'getMetadata').mockImplementation(() => {
+      throw new Error('private details');
+    });
+    expect(store.read(panel).threads).toEqual([]);
+    const err = errorOf(() =>
+      store.createThread(panel, anchor, 'new', HUMAN_AUTHOR)
+    );
+    expect(err.code).toBe('INTERNAL_ERROR');
+    expect(err.message).not.toContain('private details');
+    expect(write).not.toHaveBeenCalled();
+    read.mockRestore();
+    expect(store.read(panel).threads).toEqual([first, second]);
+  });
+
+  it('updates each thread from one snapshot, retaining its sibling', () => {
+    const { store, panel, shared } = setup();
+    const read = jest.spyOn(shared, 'getMetadata');
+    store.reply(panel, first.id, 'reply', HUMAN_AUTHOR);
+    store.setStatus(panel, first.id, 'resolved');
+    store.reanchor(panel, first.id, anchor);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(store.read(panel).threads).toContainEqual(second);
+  });
+
+  it.each([
+    { version: 2, threads: [first] },
+    { version: 1, threads: [first, {}] },
+    { version: 1, threads: [{ ...first, messages: [{}] }] }
+  ])('refuses unsupported or incomplete history', raw => {
+    const { store, panel, shared, write } = setup();
+    Object.assign(shared.getMetadata(), { [REVIEW_METADATA_KEY]: raw });
+    expect(() =>
+      store.createThread(panel, anchor, 'new', HUMAN_AUTHOR)
+    ).toThrow(ToolError);
+    expect(write).not.toHaveBeenCalled();
+  });
+});
