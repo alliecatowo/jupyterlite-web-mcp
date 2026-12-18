@@ -6,12 +6,18 @@
  * cell is a new model, so it gets a new widget and node, and the old widget
  * is disposed with whatever was inside its node.
  */
+jest.mock('@jupyterlab/cells', () => ({ MarkdownCell: class {} }));
 jest.mock('@jupyterlab/notebook', () => ({ NotebookPanel: class {} }));
 
+import { NotebookPanel } from '@jupyterlab/notebook';
 import { Signal } from '@lumino/signaling';
 
+import { ToolError } from '../../src/jupyter/errors';
+import { hashCellSource } from '../../src/jupyter/revisions';
+import type { IJupyterEnv } from '../../src/jupyter/workspace';
 import { placeBanner, ProposalMarkers } from '../../src/propose/markers';
 import { ProposeStore } from '../../src/propose/store';
+import { proposeUpdateCell } from '../../src/propose/tools';
 import { FakeCell, FakePanel, FakeTracker, flush } from './fake-notebooks';
 
 class FakeElement {
@@ -280,6 +286,122 @@ describe('ProposalMarkers', () => {
       reason: 'Not until the tests pass.'
     });
     markers.dispose();
+  });
+
+  describe('when an accepted change fails to apply', () => {
+    /** A code cell the real `updateCell` can read and write. */
+    class WritableCell extends FakeCell {
+      constructor(id: string, source: string) {
+        super(id, source);
+        Object.assign(this.sharedModel, {
+          setSource: (next: string) => this.edit(next),
+          toJSON: () => ({ metadata: {}, outputs: [] })
+        });
+      }
+      readonly type = 'code';
+    }
+
+    async function setupReal() {
+      const tracker = new FakeNotebookTracker();
+      const store = new ProposeStore();
+      const cell = new WritableCell('c2', 'a = 1');
+      const view = tracker.show(
+        new FakeView('nb.ipynb', [new WritableCell('c1', ''), cell])
+      );
+      // What `resolveNotebook` finds by path: a `NotebookPanel` sharing the
+      // view's live context, so the real `updateCell` sees the same cells.
+      const panel = Object.assign(Object.create(NotebookPanel.prototype), {
+        context: view.context
+      });
+      const env = {
+        app: {},
+        docManager: {
+          findWidget: (path: string) => (path === 'nb.ipynb' ? panel : undefined)
+        },
+        tracker: { currentWidget: panel },
+        fileBrowser: null
+      } as unknown as IJupyterEnv;
+      const markers = new ProposalMarkers(tracker as any, store);
+      await flush();
+      return { store, view, cell, env, markers };
+    }
+
+    function propose(env: IJupyterEnv, store: ProposeStore, source: string, before: string) {
+      const call = proposeUpdateCell(env, store, {
+        notebookPath: 'nb.ipynb',
+        cellId: 'c2',
+        source,
+        expectedSourceHash: hashCellSource('code', before)
+      });
+      // Settles to the result or the error, so no rejection goes unhandled.
+      return call.then(
+        result => ({ result, error: null as unknown }),
+        error => ({ result: null, error: error as unknown })
+      );
+    }
+
+    it('shows a visible alert under the cell, keeps the human edit, and offers no Accept', async () => {
+      const { store, view, cell, env, markers } = await setupReal();
+      const settled = propose(env, store, 'a = 2', 'a = 1');
+      await flush();
+      const pending = bannerIn(view.widgetFor('c2'))!;
+      expect(pending).not.toBeNull();
+
+      cell.edit('a = 1  # mine');
+      button(pending, 'jp-webmcp-proposal-accept').click();
+      const { error } = await settled;
+      expect(error).toBeInstanceOf(ToolError);
+      expect((error as ToolError).code).toBe('STALE_CELL');
+
+      expect(cell.sharedModel.getSource()).toBe('a = 1  # mine');
+      expect(store.proposals[0].status).toBe('failed');
+
+      const failed = bannerIn(view.widgetFor('c2'))!;
+      expect(failed).not.toBeNull();
+      expect(failed.attributes['aria-label']).toBe('Accepted change, not applied');
+      const alertEl = failed.querySelector('.jp-webmcp-proposal-error')!;
+      expect(alertEl.attributes.role).toBe('alert');
+      expect(alertEl.textContent).toContain('Not applied');
+      expect(alertEl.textContent).toContain('your version was kept');
+      expect(failed.querySelector('.jp-webmcp-proposal-accept')).toBeNull();
+      expect(bannerIn(view.widgetFor('c1'))).toBeNull();
+
+      // Survives unrelated store changes and a move. (The moved clone is a
+      // plain FakeCell, so no write may be applied after this point.)
+      store.toggleMode();
+      view.cells.move(1, 0);
+      expect(bannerIn(view.widgetFor('c2'))).toBe(failed);
+
+      button(failed, 'jp-webmcp-proposal-dismiss').click();
+      expect(bannerIn(view.widgetFor('c2'))).toBeNull();
+      store.toggleMode();
+      expect(bannerIn(view.widgetFor('c2'))).toBeNull();
+      markers.dispose();
+    });
+
+    it('is replaced by a new proposal for the same cell and does not return after it is accepted', async () => {
+      const { store, view, cell, env, markers } = await setupReal();
+      const first = propose(env, store, 'a = 2', 'a = 1');
+      await flush();
+      cell.edit('a = 3');
+      button(bannerIn(view.widgetFor('c2'))!, 'jp-webmcp-proposal-accept').click();
+      expect((await first).error).toBeInstanceOf(ToolError);
+      expect(bannerIn(view.widgetFor('c2'))!.querySelector('.jp-webmcp-proposal-dismiss')).not.toBeNull();
+
+      const second = propose(env, store, 'a = 4', 'a = 3');
+      await flush();
+      const fresh = bannerIn(view.widgetFor('c2'))!;
+      expect(fresh.querySelector('.jp-webmcp-proposal-dismiss')).toBeNull();
+      expect(fresh.querySelector('.jp-webmcp-proposal-accept')).not.toBeNull();
+
+      button(fresh, 'jp-webmcp-proposal-accept').click();
+      const { result, error } = await second;
+      expect(error).toBeNull();
+      expect(result).toMatchObject({ status: 'accepted' });
+      expect(cell.sharedModel.getSource()).toBe('a = 4');
+      expect(bannerIn(view.widgetFor('c2'))).toBeNull();
+      markers.dispose();
+    });
   });
 
   it('removes every banner on dispose', async () => {
