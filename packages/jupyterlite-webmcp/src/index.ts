@@ -34,7 +34,7 @@ import { WebMcpPanel } from './ui/panel';
 import { WebMCPStatus } from './ui/status';
 import { WalkthroughRibbonHost } from './walkthrough/banner';
 import { WalkthroughController } from './walkthrough/controller';
-import { isWalkthroughRequested } from './walkthrough/spec';
+import { isWalkthroughRequested, SAMPLE_NOTEBOOK_PATH, WALKTHROUGH_QUERY_PARAM } from './walkthrough/spec';
 import { WebMCPRegistry } from './webmcp/register';
 import { buildTools } from './webmcp/tools';
 
@@ -180,6 +180,11 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
     const startedFromLanding =
       typeof window !== 'undefined' && isWalkthroughRequested(window.location.search);
 
+    const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+    const initialPath = startedFromLanding || query.get(WALKTHROUGH_QUERY_PARAM) === '0'
+      ? query.get('path')
+      : null;
+
     const access = new AccessOverview(tracker);
     app.shell.disposed.connect(() => access.dispose());
 
@@ -273,11 +278,66 @@ const panelPlugin: JupyterFrontEndPlugin<void> = {
     const proposalMarkers = new ProposalMarkers(tracker, propose);
     app.shell.disposed.connect(() => proposalMarkers.dispose());
 
+    // Lite opens ?path asynchronously and reveals the file browser. At phone
+    // widths that can leave no space for the notebook, even after app.restored.
+    // Reclaim it once when the requested document is ready, never on later tabs.
+    const routedSample = startedFromLanding && initialPath === SAMPLE_NOTEBOOK_PATH;
+    if (routedSample || (initialPath?.endsWith('.ipynb') && isCompactViewport())) {
+      // The router's Show in File Browser command can activate the sidebar
+      // again *after* the document is ready. Only observe its initial reveal.
+      let reveal: Promise<unknown> | undefined;
+      const onCommand = (_: unknown, command: { id: string; result: Promise<unknown> }) => {
+        if (command.id === 'docmanager:show-in-file-browser') {
+          reveal = command.result.catch(() => undefined);
+        }
+      };
+      const onOpen = (): void => {
+        const panel = tracker.currentWidget;
+        if (!panel || panel.context.path !== initialPath) {
+          return;
+        }
+        tracker.currentChanged.disconnect(onOpen);
+        void Promise.all([app.restored, panel.context.ready]).then(async () => {
+          app.commands.commandExecuted.disconnect(onCommand);
+          await reveal;
+          if (panel.isDisposed || app.shell.isDisposed || panel !== tracker.currentWidget ||
+              panel.context.path !== initialPath) {
+            return;
+          }
+          if (isCompactViewport()) {
+            panel.addClass('jp-webmcp-demo-open');
+            shell.collapseLeft?.();
+          } else if (routedSample) {
+            // Before this point the Agent panel would offer Open sample
+            // instead of Stage proposal, despite the pending URL activation.
+            openPanel('activity');
+          }
+        }, () => {
+          app.commands.commandExecuted.disconnect(onCommand);
+        });
+      };
+      app.commands.commandExecuted.connect(onCommand);
+      tracker.currentChanged.connect(onOpen);
+      app.shell.disposed.connect(() => {
+        app.commands.commandExecuted.disconnect(onCommand);
+        tracker.currentChanged.disconnect(onOpen);
+      });
+      onOpen();
+    }
+
     void app.restored.then(async () => {
       if (isCompactViewport()) {
         shell.collapseLeft?.();
       }
       if (!startedFromLanding) {
+        return;
+      }
+      // Opening twice makes the late URL activation take keyboard focus
+      // from a guide action already in progress.
+      if (routedSample) {
+        if (isCompactViewport()) {
+          shell.collapseRight?.();
+        }
         return;
       }
       if (!tracker.currentWidget) {

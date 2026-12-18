@@ -440,6 +440,12 @@ body[data-jp-theme-light='false'] {
   color: var(--jp-ui-font-color1);
 }
 
+.jp-webmcp-ribbon-inner[data-phase="collapsed"] {
+  flex-direction: row;
+  justify-content: flex-end;
+  padding: 4px 8px;
+}
+
 .jp-webmcp-ribbon-copy {
   display: flex;
   align-items: center;
@@ -554,12 +560,13 @@ body[data-jp-theme-light='false'] {
     color 0.12s ease;
 }
 
-.jp-webmcp-btn:hover:not(:disabled) {
+.jp-webmcp-btn:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--jp-webmcp-surface-subtle);
   border-color: var(--jp-webmcp-accent);
 }
 
-.jp-webmcp-btn:disabled {
+.jp-webmcp-btn:disabled,
+.jp-webmcp-btn[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
 }
@@ -571,7 +578,7 @@ body[data-jp-theme-light='false'] {
   font-weight: 600;
 }
 
-.jp-webmcp-btn-primary:hover:not(:disabled) {
+.jp-webmcp-btn-primary:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--jp-webmcp-accent-hover);
   border-color: var(--jp-webmcp-accent-hover);
   color: var(--jp-webmcp-accent-ink);
@@ -1561,35 +1568,35 @@ body[data-jp-theme-light='false'] {
 }
 
 /* Keep JupyterLab controls reachable even when the menu is translated
-   or the user zooms in. Limit host layout changes to the guided sample. */
+   or the user zooms in. Scope host layout changes to the guide and demo entry links. */
 @media (max-width: 640px) {
-  body:has(.jp-webmcp-WalkthroughRibbon) #jp-menu-panel {
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-menu-panel {
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
-  body:has(.jp-webmcp-WalkthroughRibbon) #jp-MainMenu {
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-MainMenu {
     width: max-content;
   }
 
-  body:has(.jp-webmcp-WalkthroughRibbon) #jp-MainMenu .lm-MenuBar-item {
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-MainMenu .lm-MenuBar-item {
     padding-inline: 4px;
     font-size: 12px;
   }
 
-  body:has(.jp-webmcp-WalkthroughRibbon) #jp-main-statusbar {
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-main-statusbar {
     padding-inline: 3px;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
-  body:has(.jp-webmcp-WalkthroughRibbon) #jp-main-statusbar .jp-StatusBar-Item {
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-main-statusbar .jp-StatusBar-Item {
     margin: 0;
     padding-inline: 3px;
   }
 
-  body:has(.jp-webmcp-WalkthroughRibbon) #jp-main-statusbar .jp-StatusBar-TextItem {
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-main-statusbar .jp-StatusBar-TextItem {
     font-size: 11px;
   }
 
@@ -1609,14 +1616,14 @@ body[data-jp-theme-light='false'] {
 
 @media (max-width: 375px) {
   /* Drop the passive mode label before clipping any actionable status item. */
-  body:has(.jp-webmcp-WalkthroughRibbon) #jp-main-statusbar
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-main-statusbar
   .jp-StatusBar-Right > .jp-StatusBar-Item:not(.jp-mod-highlighted):has(> .jp-StatusBar-TextItem:not([role])) {
     display: none;
   }
 }
 
 @media (max-width: 360px) {
-  body:has(.jp-webmcp-WalkthroughRibbon) #jp-MainMenu .lm-MenuBar-item {
+  body:has(.jp-webmcp-WalkthroughRibbon, .jp-webmcp-demo-open:not(.lm-mod-hidden, [hidden])) #jp-MainMenu .lm-MenuBar-item {
     padding-inline: 2px;
   }
 

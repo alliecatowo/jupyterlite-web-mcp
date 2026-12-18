@@ -242,3 +242,31 @@ describe('getCellAccess', () => {
     expect((caught as ToolError).code).toBe('CELL_NOT_FOUND');
   });
 });
+
+describe('cell source attribution', () => {
+  it('preserves the latest source author across runs and omits run-only attribution', async () => {
+    const edit = {
+      at: '2026-01-01T12:00:00Z',
+      actor: 'human',
+      action: 'edited'
+    };
+    const run = { at: '2026-01-01T12:01:00Z', actor: 'agent', action: 'ran' };
+    const { env } = makeEnv([
+      makeCell('changed', 'code', '1', {
+        jupyterlite_webmcp: { history: [edit, run] }
+      }),
+      makeCell('unchanged', 'code', '2', {
+        jupyterlite_webmcp: { history: [run] }
+      })
+    ]);
+    const { cells } = await getCells(env, {
+      cellIds: ['changed', 'unchanged']
+    });
+    expect(cells[0]).toMatchObject({
+      lastEditedBy: 'human',
+      lastEditedAt: edit.at
+    });
+    expect(cells[1]).not.toHaveProperty('lastEditedBy');
+    expect(cells[1]).not.toHaveProperty('lastEditedAt');
+  });
+});

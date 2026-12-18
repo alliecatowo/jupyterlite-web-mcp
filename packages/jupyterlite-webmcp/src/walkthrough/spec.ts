@@ -188,7 +188,7 @@ export function matchExampleProposal(
         cellId: target.id,
         prerequisiteCellIds,
         message:
-          'The denominator fix is applied (converted / eligible_sessions). Run the cell to verify the updated 2.9% rate.',
+          'The denominator uses eligible sessions. Run the sample to check the result in this kernel.',
         followUpCandidate: {
           notebookPath,
           cellId: target.id,

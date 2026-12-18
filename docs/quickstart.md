@@ -11,9 +11,13 @@ your own JupyterLab or JupyterLite.
 4. Select **Run sample** or **Run setup and conversion**. Each run executes three setup cells and then `conversion-rate`. The first run needs a network connection to download Python packages. Expect 36 conversions and **2.9%** with the bundled data.
 
 On a phone, open **Agent panel** from the bar and use **Close** to return.
-Browser agent support varies by device. The local example needs JavaScript,
-but no account, agent or API key. If the sample is already fixed, you can run
-it again. Download a copy of your notebook before resetting browser storage.
+If you hide the guide with **×**, press **Enter** on **Show notebook bar**
+to bring it back. The local example needs JavaScript and works without an
+account, agent or API key.
+
+When you reopen a saved sample, the last output can still be visible.
+Choose **Run sample** to repeat setup and calculate the result in the current
+kernel. Download a copy of your notebook before resetting browser storage.
 
 For a read-only sample, check **Agent → Access** and retry after restoring
 write access if appropriate. If setup or conversion code has been customized,

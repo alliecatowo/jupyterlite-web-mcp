@@ -359,7 +359,7 @@ export class WebMcpPanel extends ReactWidget {
     const step3Done = wt.phase === 'executed';
 
     let primaryLabel = 'Stage example proposal';
-    let primaryDisabled = false;
+    const primaryDisabled = controller.isRunInFlight;
     let primaryAction = (): void => {
       void controller.stageExampleProposal();
     };
@@ -374,9 +374,8 @@ export class WebMcpPanel extends ReactWidget {
       primaryAction = () => {
         void controller.focusTargetCell();
       };
-    } else if (wt.phase === 'running') {
+    } else if (primaryDisabled) {
       primaryLabel = 'Running in Pyodide…';
-      primaryDisabled = true;
     } else if (wt.phase === 'blocked') {
       primaryLabel = 'Retry proposal';
     } else if (wt.phase === 'executed') {
@@ -467,8 +466,8 @@ export class WebMcpPanel extends ReactWidget {
               <button
                 type="button"
                 className="jp-webmcp-btn jp-webmcp-btn-primary jp-webmcp-walkthrough-primary"
-                disabled={primaryDisabled}
-                onClick={primaryAction}
+                aria-disabled={primaryDisabled}
+                onClick={primaryDisabled ? undefined : primaryAction}
               >
                 {primaryLabel}
               </button>
@@ -478,7 +477,7 @@ export class WebMcpPanel extends ReactWidget {
                   Open Access rules
                 </button>
               )}
-              {followUp && wt.phase !== 'pending' && wt.phase !== 'running' ? (
+              {followUp && wt.phase !== 'pending' && !primaryDisabled ? (
                 <button
                   type="button"
                   className="jp-webmcp-btn"

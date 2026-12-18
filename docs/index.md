@@ -25,7 +25,7 @@ pip install jupyterlite-webmcp
 jupyter lab
 ```
 
-Published on [PyPI](https://pypi.org/project/jupyterlite-webmcp/). The extension only does something in a browser that exposes `document.modelContext`; elsewhere it stays out of the way. [Full install guide](/install).
+Published on [PyPI](https://pypi.org/project/jupyterlite-webmcp/). Try the [local walkthrough](/quickstart) without an account or API key. Connecting a browser agent requires `document.modelContext`. [Full install guide](/install).
 
 ## what it does
 
