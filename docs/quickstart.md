@@ -10,6 +10,13 @@ your own JupyterLab or JupyterLite.
 3. **Deny** keeps the original. Try again and **Accept** to divide by eligible paid sessions. If you edited the cell during review, the proposal stops with `STALE_CELL` and preserves your version.
 4. Select **Run sample** or **Run setup and conversion**. Each run executes three setup cells and then `conversion-rate`. The first run needs a network connection to download Python packages. Expect 36 conversions and **2.9%** with the bundled data.
 
+If the page won't open offline, reconnect and open the link again. Python
+can take longer to download than the notebook. If **Still waiting for Python**
+persists, check your connection and save all open work before reloading the
+tab. Reloading interrupts the current run. Choose **Run sample** again after
+the saved notebook opens. If your network blocks the download, you can still
+review, edit and save the notebook.
+
 On a phone, open **Agent panel** from the bar and use **Close** to return.
 If you hide the guide with **×**, press **Enter** on **Show notebook bar**
 to bring it back. The local example needs JavaScript and works without an

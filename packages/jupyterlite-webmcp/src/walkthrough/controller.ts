@@ -136,6 +136,24 @@ export class WalkthroughController implements IDisposable {
   }
 
   get state(): IWalkthroughState {
+    // Selecting a different notebook resets the guide. Show the hint again
+    // on return without replacing a new review or another notebook's status.
+    if (
+      this._slowRun &&
+      this._slowRun.panel === this._env.tracker.currentWidget &&
+      !this._slowRun.panel.isDisposed &&
+      !this._slowRun.panel.context.isDisposed &&
+      this._slowRun.panel.context.path === this._slowRun.path &&
+      (this._state.phase === 'running' || this._state.phase === 'idle')
+    ) {
+      return {
+        ...this._state,
+        message:
+          'Still waiting for Python. If stuck, check your connection, save all work and reload.',
+        detail:
+          'The first download can take a while. After reloading, choose Run sample to start again.'
+      };
+    }
     return this._state;
   }
 
@@ -144,6 +162,7 @@ export class WalkthroughController implements IDisposable {
       return;
     }
     this._isDisposed = true;
+    this._clearRunHint();
     this._env.tracker.currentChanged.disconnect(this._onNotebookChanged, this);
     this._propose.changed.disconnect(this._onProposeChanged, this);
     this._unwatchNotebook();
@@ -592,6 +611,14 @@ export class WalkthroughController implements IDisposable {
         message: 'Running setup and conversion…',
         detail: 'The first run downloads Python packages in this tab.'
       });
+      // A failed cold download can leave the kernel connected but silent.
+      // Elapsed time alone cannot tell us whether execution has stopped.
+      this._runHintTimer = window.setTimeout(() => {
+        if (!panel.isDisposed && !panel.context.isDisposed) {
+          this._slowRun = { panel, path };
+          this._changed.emit();
+        }
+      }, 15_000);
       this._onBeforeFocusCell?.();
       await panel.sessionContext.ready;
       const kernel = panel.sessionContext.session?.kernel;
@@ -695,6 +722,7 @@ export class WalkthroughController implements IDisposable {
         err instanceof Error ? err.message : String(err)
       );
     } finally {
+      this._clearRunHint();
       this._running = false;
       if (!this._isDisposed) {
         this._changed.emit();
@@ -702,6 +730,14 @@ export class WalkthroughController implements IDisposable {
     }
   }
 
+  private _clearRunHint(): void {
+    window.clearTimeout(this._runHintTimer);
+    this._runHintTimer = undefined;
+    this._slowRun = null;
+  }
+
+  private _runHintTimer: number | undefined;
+  private _slowRun: { panel: NotebookPanel; path: string } | null = null;
   private _running = false;
   private _notebookSelection = 0;
   private _sourceRevision = 0;

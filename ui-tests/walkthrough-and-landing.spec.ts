@@ -6,6 +6,8 @@ import {
   getCellSource,
   openLab,
   setCellSourceAsHuman,
+  waitForActiveNotebook,
+  waitForSavedWorkspaceNotebook,
   waitForTools
 } from './utils';
 import { installWebMCPShim } from './webmcp-shim';
@@ -119,11 +121,7 @@ test.describe('landing page and browser-only walkthrough', () => {
       await entry.press('Enter');
       await waitForAppReady(page);
       await expect(page.locator('.jp-Notebook:visible')).toBeVisible();
-      expect(await page.evaluate(async () => {
-        const { context } = (window as any).jupyterapp.shell.currentWidget;
-        await context.ready;
-        return context.path;
-      })).toBe(path);
+      await waitForActiveNotebook(page, path);
       await expect(page.locator('.jp-webmcp-WalkthroughRibbon')).toHaveCount(0);
       await expect.poll(() => page.locator('.jp-Notebook').evaluate(el => el.clientWidth)).toBeGreaterThan(220);
       for (const selector of ['#jp-main-statusbar', '#jp-menu-panel']) {
@@ -152,6 +150,105 @@ test.describe('landing page and browser-only walkthrough', () => {
     await rename('customer-analysis.ipynb');
     await expect(primary).toHaveText('Try proposal');
     expect(await getCellSource(page, 'conversion-rate')).toContain('converted / visitors');
+  });
+
+  test('a failed Python download offers a safe keyboard recovery without reporting success', async ({
+    page, context
+  }) => {
+    test.setTimeout(300_000);
+    await page.setViewportSize({ width: 320, height: 480 });
+    const moduleURL = '**/pyodide.mjs';
+    let interrupted = false;
+    await context.route(moduleURL, route => {
+      interrupted = true;
+      return route.abort('internetdisconnected');
+    });
+    await page.goto('/');
+    await page.locator('#hero-launch-walkthrough').press('Enter');
+    await waitForAppReady(page);
+    const guide = page.locator('.jp-webmcp-ribbon-inner');
+    const primary = guide.locator('.jp-webmcp-btn-primary');
+    await primary.press('Enter');
+    await page.locator('.jp-webmcp-proposal-example').getByRole('button', {
+      name: 'Accept', exact: true
+    }).press('Enter');
+    await expect(primary).toHaveText('Run sample');
+    await primary.press('Enter');
+    await expect(guide).toContainText('Still waiting for Python');
+    expect(interrupted).toBe(true);
+    await expect(guide).toContainText('save all work and reload');
+    await expect(guide.locator('.jp-webmcp-ribbon-text')).toBeInViewport({ ratio: 1 });
+    await expect(primary).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(primary).toBeDisabled();
+    await expect(guide).toHaveAttribute('data-phase', 'running');
+    await expect(guide.locator('.jp-webmcp-ribbon-output')).toHaveCount(0);
+
+    // Renaming keeps the panel alive but removes the sample run action.
+    const rename = (name: string) => page.evaluate(
+      path => (window as any).jupyterapp.shell.currentWidget.context.rename(path), name
+    );
+    await rename('temporary-download.ipynb');
+    await expect(primary).toHaveText('Open sample');
+    await expect(guide).not.toContainText('Still waiting for Python');
+    await rename('customer-analysis.ipynb');
+    await expect(guide).toContainText('Still waiting for Python');
+    await expect(primary).toBeDisabled();
+
+    await context.unroute(moduleURL);
+    await page.evaluate(() => (window as any).jupyterapp.commands.execute('docmanager:save'));
+    const accepted = await getCellSource(page, 'conversion-rate');
+    expect(accepted).toContain('converted / eligible_sessions');
+    await waitForSavedWorkspaceNotebook(page, 'customer-analysis.ipynb');
+    await page.reload();
+    await waitForAppReady(page);
+    await waitForActiveNotebook(page, 'customer-analysis.ipynb');
+    expect(
+      await page.evaluate(() =>
+        (window as any).jupyterapp.commands.isEnabled('docmanager:save')
+      )
+    ).toBe(true);
+    await expect(primary).toHaveText('Run sample');
+    expect(await getCellSource(page, 'conversion-rate')).toBe(accepted);
+    await page.evaluate(async () => {
+      const panel = (window as any).jupyterapp.shell.currentWidget;
+      await panel.sessionContext.ready;
+      const executed: string[] = [];
+      const hooked = new Set<unknown>();
+      const attach = (kernel: any) => {
+        if (!kernel || hooked.has(kernel)) {
+          return;
+        }
+        hooked.add(kernel);
+        kernel.anyMessage.connect((_: unknown, args: any) => {
+          if (
+            args.direction === 'send' &&
+            args.msg?.header?.msg_type === 'execute_request' &&
+            !args.msg?.content?.silent
+          ) {
+            executed.push(String(args.msg?.content?.code ?? ''));
+          }
+        });
+      };
+      attach(panel.sessionContext.session?.kernel);
+      panel.sessionContext.kernelChanged.connect((_: unknown, args: any) => {
+        attach(args.newValue);
+      });
+      if (hooked.size === 0) {
+        throw new Error('Expected active notebook kernel before running');
+      }
+      (window as any).__testExecuteRequests = executed;
+    });
+    await primary.press('Enter');
+    await expect(guide.locator('.jp-webmcp-ribbon-output')).toContainText('2.9%', {
+      timeout: 240_000
+    });
+    await expect(guide).not.toContainText('Still waiting');
+    await expect(primary).toBeFocused();
+    await expect(primary).toHaveText('Run again');
+    expect(
+      await page.evaluate(() => (window as any).__testExecuteRequests as string[])
+    ).toHaveLength(4);
   });
 
   test('keyboard users can reopen the guide, run and recover saved results', async ({ page }) => {
@@ -211,6 +308,7 @@ test.describe('landing page and browser-only walkthrough', () => {
     await page.reload();
     await waitForAppReady(page);
     await expect(page.locator('.jp-Notebook:visible')).toBeVisible();
+    await waitForActiveNotebook(page, 'customer-analysis.ipynb');
     expect(await result()).toEqual(saved);
     await expect(primary).toHaveText('Run sample');
     await expect(page.locator('.jp-webmcp-walkthrough-primary')).toHaveText('Run setup and conversion');
@@ -226,6 +324,83 @@ test.describe('landing page and browser-only walkthrough', () => {
     await expect(guide).not.toContainText('2.9%');
     expect(await result()).toEqual(saved);
     await expect(primary).toBeFocused();
+  });
+
+  test('restored sample and renamed notebook both activate at 320x480 without hijacking', async ({
+    page
+  }) => {
+    test.setTimeout(300_000);
+    await page.setViewportSize({ width: 320, height: 480 });
+    await page.goto('/');
+    await page.locator('#hero-launch-walkthrough').press('Enter');
+    await waitForAppReady(page);
+    await waitForActiveNotebook(page, 'customer-analysis.ipynb');
+
+    const guide = page.locator('.jp-webmcp-ribbon-inner');
+    const primary = guide.locator('.jp-webmcp-btn-primary');
+    await primary.press('Enter');
+    await page
+      .locator('.jp-webmcp-proposal-example')
+      .getByRole('button', { name: 'Accept', exact: true })
+      .press('Enter');
+    await expect(primary).toHaveText('Run sample');
+    const accepted = await getCellSource(page, 'conversion-rate');
+    expect(accepted).toContain('converted / eligible_sessions');
+
+    // Save and reload the sample at 320x480 without resizing to desktop.
+    await page.evaluate(() =>
+      (window as any).jupyterapp.commands.execute('docmanager:save')
+    );
+    await waitForSavedWorkspaceNotebook(page, 'customer-analysis.ipynb');
+    await page.reload();
+    await waitForAppReady(page);
+    await waitForActiveNotebook(page, 'customer-analysis.ipynb');
+    expect(
+      await page.evaluate(() =>
+        (window as any).jupyterapp.commands.isEnabled('docmanager:save')
+      )
+    ).toBe(true);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (window as any).jupyterapp.commands.isEnabled('notebook:shutdown-kernel')
+        )
+      )
+      .toBe(true);
+    expect(await getCellSource(page, 'conversion-rate')).toBe(accepted);
+    await expect(primary).toHaveText('Run sample');
+    await primary.press('Enter');
+    await expect(guide.locator('.jp-webmcp-ribbon-output')).toContainText('2.9%', {
+      timeout: 240_000
+    });
+    await expect(primary).toHaveText('Run again');
+    await expect(primary).toBeFocused();
+
+    // Rename, save, and reload at 320x480: the renamed notebook must stay
+    // active and never be hijacked back to customer-analysis.ipynb.
+    await page.evaluate(() =>
+      (window as any).jupyterapp.shell.currentWidget.context.rename(
+        'temporary-renamed.ipynb'
+      )
+    );
+    await waitForActiveNotebook(page, 'temporary-renamed.ipynb');
+    await expect(primary).toHaveText('Open sample');
+    await page.evaluate(() =>
+      (window as any).jupyterapp.commands.execute('docmanager:save')
+    );
+    await waitForSavedWorkspaceNotebook(page, 'temporary-renamed.ipynb');
+    await page.reload();
+    await waitForAppReady(page);
+    await waitForActiveNotebook(page, 'temporary-renamed.ipynb');
+    expect(
+      await page.evaluate(() =>
+        (window as any).jupyterapp.commands.isEnabled('docmanager:save')
+      )
+    ).toBe(true);
+    expect(await getCellSource(page, 'conversion-rate')).toBe(accepted);
+    await expect(primary).toHaveText('Open sample');
+    await expect(guide).toContainText('Open customer-analysis.ipynb');
+    await expect(guide).not.toContainText('Run sample');
   });
 
   test('CRITICAL: desktop browser-only walkthrough connects landing -> diff -> deny -> STALE_CELL preservation -> accept -> real Pyodide run', async ({
