@@ -57,6 +57,11 @@ Python kernel all run in your browser tab.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Test](https://github.com/alliecatowo/jupyterlite-web-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/alliecatowo/jupyterlite-web-mcp/actions/workflows/test.yml)
+[![CodeQL](https://github.com/alliecatowo/jupyterlite-web-mcp/actions/workflows/codeql.yml/badge.svg)](https://github.com/alliecatowo/jupyterlite-web-mcp/actions/workflows/codeql.yml)
+[![Docs](https://github.com/alliecatowo/jupyterlite-web-mcp/actions/workflows/docs.yml/badge.svg)](https://alliecatowo.github.io/jupyterlite-web-mcp/)
+[![GitHub release](https://img.shields.io/github/v/release/alliecatowo/jupyterlite-web-mcp)](https://github.com/alliecatowo/jupyterlite-web-mcp/releases)
+[![PyPI](https://img.shields.io/pypi/v/jupyterlite-webmcp)](https://pypi.org/project/jupyterlite-webmcp/)
+[![npm](https://img.shields.io/npm/v/jupyterlite-webmcp)](https://www.npmjs.com/package/jupyterlite-webmcp)
 ![JupyterLab 4.6](https://img.shields.io/badge/JupyterLab-4.6-orange)
 ![Works in JupyterLab · Notebook 7 · JupyterLite](https://img.shields.io/badge/runs%20in-JupyterLab%20%C2%B7%20Notebook%207%20%C2%B7%20JupyterLite-informational)
 ![WebMCP](https://img.shields.io/badge/WebMCP-document.modelContext-purple)
