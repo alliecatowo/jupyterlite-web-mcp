@@ -316,7 +316,8 @@ describe('ProposalMarkers', () => {
       const env = {
         app: {},
         docManager: {
-          findWidget: (path: string) => (path === 'nb.ipynb' ? panel : undefined)
+          findWidget: (path: string) =>
+            path === 'nb.ipynb' ? panel : undefined
         },
         tracker: { currentWidget: panel },
         fileBrowser: null
@@ -326,7 +327,12 @@ describe('ProposalMarkers', () => {
       return { store, view, cell, env, markers };
     }
 
-    function propose(env: IJupyterEnv, store: ProposeStore, source: string, before: string) {
+    function propose(
+      env: IJupyterEnv,
+      store: ProposeStore,
+      source: string,
+      before: string
+    ) {
       const call = proposeUpdateCell(env, store, {
         notebookPath: 'nb.ipynb',
         cellId: 'c2',
@@ -358,7 +364,9 @@ describe('ProposalMarkers', () => {
 
       const failed = bannerIn(view.widgetFor('c2'))!;
       expect(failed).not.toBeNull();
-      expect(failed.attributes['aria-label']).toBe('Accepted change, not applied');
+      expect(failed.attributes['aria-label']).toBe(
+        'Accepted change, not applied'
+      );
       const alertEl = failed.querySelector('.jp-webmcp-proposal-error')!;
       expect(alertEl.attributes.role).toBe('alert');
       expect(alertEl.textContent).toContain('Not applied');
@@ -384,9 +392,16 @@ describe('ProposalMarkers', () => {
       const first = propose(env, store, 'a = 2', 'a = 1');
       await flush();
       cell.edit('a = 3');
-      button(bannerIn(view.widgetFor('c2'))!, 'jp-webmcp-proposal-accept').click();
+      button(
+        bannerIn(view.widgetFor('c2'))!,
+        'jp-webmcp-proposal-accept'
+      ).click();
       expect((await first).error).toBeInstanceOf(ToolError);
-      expect(bannerIn(view.widgetFor('c2'))!.querySelector('.jp-webmcp-proposal-dismiss')).not.toBeNull();
+      expect(
+        bannerIn(view.widgetFor('c2'))!.querySelector(
+          '.jp-webmcp-proposal-dismiss'
+        )
+      ).not.toBeNull();
 
       const second = propose(env, store, 'a = 4', 'a = 3');
       await flush();
