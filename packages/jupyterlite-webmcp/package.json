@@ -84,8 +84,8 @@
     "@lumino/signaling": "$@lumino/signaling",
     "@lumino/widgets": "$@lumino/widgets",
     "sanitize-html": "^2.18.1",
-    "glob": "^14.0.6",
-    "minimatch": "^11.0.8"
+    "glob": "^15.0.5",
+    "minimatch": "^11.0.13"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
