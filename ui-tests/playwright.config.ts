@@ -21,7 +21,20 @@ export default defineConfig({
     video: 'off'
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } }
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // Opt-in: needs `npx playwright install webkit`.
+    ...(process.env.JLITE_WEBKIT
+      ? [
+          { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+          // Phones are supported for the walkthrough journey only; the other
+          // specs drive the desktop JupyterLab layout.
+          {
+            name: 'webkit-phone',
+            testMatch: 'walkthrough-and-landing.spec.ts',
+            use: { ...devices['iPhone 13'] }
+          }
+        ]
+      : [])
   ],
   webServer: {
     command: `python3 serve.py --port ${PORT} --directory ../dist`,

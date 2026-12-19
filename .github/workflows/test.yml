@@ -86,3 +86,65 @@ jobs:
           name: playwright-report
           path: ui-tests/playwright-report
           retention-days: 7
+
+  # Safari engine coverage. Separate from `test` so it never blocks the required check.
+  webkit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 'latest'
+          cache: npm
+          cache-dependency-path: |
+            packages/jupyterlite-webmcp/package-lock.json
+            ui-tests/package-lock.json
+
+      - name: Install the extension build toolchain
+        run: python -m pip install "$(grep -i '^jupyterlab' requirements.txt)"
+
+      - name: Install JS dependencies
+        run: npm ci
+        working-directory: packages/jupyterlite-webmcp
+
+      - name: Build the extension
+        run: npm run build:prod
+        working-directory: packages/jupyterlite-webmcp
+
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Build the JupyterLite site
+        run: |
+          jupyter lite build --contents content --output-dir dist
+          cp site/index.html site/landing.css site/landing.js dist/
+
+      - name: Install browser test dependencies
+        run: |
+          npm ci
+          npx playwright install --with-deps webkit
+        working-directory: ui-tests
+
+      - name: Browser tests
+        run: npx playwright test --project=webkit --project=webkit-phone
+        env:
+          JLITE_WEBKIT: '1'
+        working-directory: ui-tests
+
+      - name: Upload the Playwright report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: playwright-report-webkit
+          path: ui-tests/playwright-report
+          retention-days: 7
