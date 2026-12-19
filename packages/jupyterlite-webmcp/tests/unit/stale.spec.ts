@@ -196,6 +196,45 @@ describe('updateCell staleness', () => {
     expect((caught as ToolError).code).toBe('INVALID_ARGUMENT');
   });
 
+  it('rejects a non-string expectedSourceHash as INVALID_ARGUMENT (not STALE_CELL), leaves the cell unchanged, and allows a valid retry', async () => {
+    const cellId = 'cell-1';
+    const source = 'print(1)';
+    const { env, cells } = makeEnv([makeCell(cellId, 'code', source)]);
+
+    for (const bad of [12345, {}, ['x'], true]) {
+      let caught: unknown;
+      try {
+        await updateCell(env, {
+          cellId,
+          source: 'print(2)',
+          expectedSourceHash: bad as unknown as string
+        });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(ToolError);
+      expect((caught as ToolError).code).toBe('INVALID_ARGUMENT');
+      expect(cells[0].sharedModel.getSource()).toBe(source);
+    }
+
+    // A well-formed but stale hash is still reported as stale.
+    await expect(
+      updateCell(env, {
+        cellId,
+        source: 'print(2)',
+        expectedSourceHash: hashCellSource('code', 'other')
+      })
+    ).rejects.toMatchObject({ code: 'STALE_CELL' });
+    expect(cells[0].sharedModel.getSource()).toBe(source);
+
+    const result = await updateCell(env, {
+      cellId,
+      source: 'print(2)',
+      expectedSourceHash: hashCellSource('code', source)
+    });
+    expect(result.cell.source).toBe('print(2)');
+  });
+
   it('treats a hash as stale when only the cell type changed', async () => {
     const cellId = 'cell-1';
     const source = 'print(1)';
@@ -290,6 +329,27 @@ describe('deleteCell staleness', () => {
 
     expect(caught).toBeInstanceOf(ToolError);
     expect((caught as ToolError).code).toBe('INVALID_ARGUMENT');
+  });
+
+  it('rejects a non-string expectedSourceHash as INVALID_ARGUMENT and keeps the cell', async () => {
+    const cellId = 'cell-1';
+    const source = 'print(1)';
+    const { env, cells } = makeEnv([makeCell(cellId, 'code', source)]);
+
+    await expect(
+      deleteCell(env, {
+        cellId,
+        expectedSourceHash: 12345 as unknown as string
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    expect(cells).toHaveLength(1);
+
+    const result = await deleteCell(env, {
+      cellId,
+      expectedSourceHash: hashCellSource('code', source)
+    });
+    expect(result.deletedCellId).toBe(cellId);
+    expect(cells).toHaveLength(0);
   });
 
   it('treats a hash as stale when only the cell type changed', async () => {
