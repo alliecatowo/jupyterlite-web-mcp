@@ -8,8 +8,7 @@ import {
   setCellSourceAsHuman,
   waitForActiveNotebook,
   waitForSavedWorkspaceNotebook,
-  waitForTools
-} from './utils';
+  waitForTools, isPhoneViewport, tabKey } from './utils';
 import { installWebMCPShim } from './webmcp-shim';
 
 async function waitForAppReady(page: Page): Promise<void> {
@@ -155,6 +154,9 @@ test.describe('landing page and browser-only walkthrough', () => {
   test('a failed Python download offers a safe keyboard recovery without reporting success', async ({
     page, context
   }) => {
+    // Playwright's WebKit cannot intercept requests made from inside workers, so
+    // the download cannot be blocked there and the failure never happens.
+    test.skip(page.context().browser()?.browserType().name() === 'webkit', 'Cannot block worker requests in WebKit');
     test.setTimeout(300_000);
     await page.setViewportSize({ width: 320, height: 480 });
     const moduleURL = '**/pyodide.mjs';
@@ -270,7 +272,7 @@ test.describe('landing page and browser-only walkthrough', () => {
     const accept = banner.getByRole('button', { name: 'Accept' });
     await expect(accept).toBeInViewport({ ratio: 1 });
     await expect(banner).toBeFocused();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(page));
     await expect(accept).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(primary).toHaveText('Run sample');
@@ -651,12 +653,12 @@ test.describe('landing page and browser-only walkthrough', () => {
           { timeout: 5000 }
         )
         .toBe(true);
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(tabKey(page));
       await expect(banner.getByRole('button', { name: 'Accept' })).toBeFocused();
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(tabKey(page));
       await page.keyboard.type('keep');
       await expect(banner.getByRole('textbox')).toHaveValue('keep');
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(tabKey(page));
       await page.keyboard.press('Enter');
       await expect(banner).toHaveCount(0);
       await expect(primary).toBeFocused();
@@ -667,6 +669,7 @@ test.describe('landing page and browser-only walkthrough', () => {
   test('agent review stays distinct from the sample with a compatible test browser', async ({
     page
   }) => {
+    test.skip(isPhoneViewport(page), 'Uses the Agent side panel or status bar, which phones collapse');
     await page.addInitScript(installWebMCPShim);
     await page.goto('/');
     await page.locator('#hero-launch-walkthrough').click();
@@ -704,6 +707,7 @@ test.describe('landing page and browser-only walkthrough', () => {
     test(
       'local review survives ' + (blocked ? 'blocked browser API access' : 'partial registration'),
       async ({ page }) => {
+    test.skip(isPhoneViewport(page), 'Uses the Agent side panel or status bar, which phones collapse');
         const errors: Error[] = [];
         page.on('pageerror', error => errors.push(error));
         await page.addInitScript(deny => {

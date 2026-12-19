@@ -288,3 +288,16 @@ export async function waitForSavedWorkspaceNotebook(
     )
     .toEqual({ hasEntry: true, current: key });
 }
+
+/**
+ * Safari's default keyboard navigation skips buttons on Tab; Option+Tab visits
+ * every control, so keyboard journeys use it on WebKit.
+ */
+export function tabKey(page: Page): string {
+  return page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab';
+}
+
+/** True at phone widths, where JupyterLab collapses side panels and hides status items. */
+export function isPhoneViewport(page: Page): boolean {
+  return (page.viewportSize()?.width ?? 1280) < 600;
+}
