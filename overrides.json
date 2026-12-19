@@ -1,0 +1,16 @@
+{
+  "@jupyterlab/application-extension:context-menu": {
+    "contextMenu": [
+      {
+        "command": "filebrowser:download",
+        "selector": ".jp-DirListing-item[data-isdir=\"false\"]",
+        "disabled": true
+      },
+      {
+        "command": "jupyterlite-webmcp:download-files",
+        "selector": ".jp-DirListing-item[data-isdir=\"false\"]",
+        "rank": 9
+      }
+    ]
+  }
+}

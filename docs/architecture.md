@@ -96,7 +96,8 @@ reader/writer of exactly the same model, exposed outward through
 
 | File | Job |
 | --- | --- |
-| `src/index.ts` | Defines and exports the seven plugins (`jupyterlite-webmcp:review`, `:access`, `:activity`, `:propose`, `:panel`, `:output-selection`, `:tools`); wires the single right-sidebar Agent panel, the review/access/"Ask about…" commands, and the cosmetic markers together, and registers WebMCP tools once `app.started` resolves. |
+| `src/index.ts` | Registers the extension plugins, connects the Agent panel to the review and access commands, and registers WebMCP tools once `app.started` resolves. |
+| `src/jupyter/download.ts` | The demo’s `overrides.json` selects this command for File Browser → Download. If the selection contains a notebook, it uses the drive’s `getDownloadUrl` for each file. Other selections use JupyterLite’s default command. |
 | `src/tokens.ts` | The `IReviewStore`, `IActivityLog`, `IOutputSelectionTracker` and `IProposeStore` Lumino tokens, so a store can be `provide`d by one plugin and `require`d by another. |
 | `src/limits.ts` | Centralized numeric bounds (see below) used by every module that serializes notebook data into a tool result. |
 | `src/jupyter/workspace.ts` | `IJupyterEnv` (the app/docManager/tracker/fileBrowser bundle every operation takes), workspace listing, current directory, and open-document paths. |
