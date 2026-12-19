@@ -114,7 +114,9 @@ export class WebMCPRegistry {
     // Announce the call before running it, so the presence layer can say
     // "running cell 6" because a call really is in flight rather than
     // inferring it from how recently something finished.
-    const inFlightId = this._beginActivity(tool.name, requestInput);
+    const inFlightId = malformed
+      ? null
+      : this._beginActivity(tool.name, requestInput);
     try {
       if (malformed) {
         throw new ToolError(

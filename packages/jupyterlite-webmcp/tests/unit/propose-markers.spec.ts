@@ -252,7 +252,12 @@ describe('ProposalMarkers', () => {
 
     store.propose({ notebookPath: 'nb.ipynb', cellId: 'c1' }, params());
     await flush();
-    expect(announcer.textContent).toContain('awaiting your review');
+    expect(announcer.children[0].textContent).toContain('awaiting your review');
+    const first = announcer.children[0];
+    store.propose({ notebookPath: 'nb.ipynb', cellId: 'c2' }, params());
+    await flush();
+    expect(announcer.children).toHaveLength(1);
+    expect(announcer.children[0]).not.toBe(first);
     const input = bannerIn(view.widgetFor('c1'))!.querySelector(
       '.jp-webmcp-proposal-reason'
     )!;

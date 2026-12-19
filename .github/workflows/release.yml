@@ -60,6 +60,20 @@ jobs:
           name: dist
           path: packages/jupyterlite-webmcp/dist/
 
+      # Packed once, here: re-running a failed publish reuses these exact bytes.
+      - name: Pack the npm tarball
+        working-directory: packages/jupyterlite-webmcp
+        run: |
+          npm ci
+          npm run build:lib:prod
+          mkdir -p npm-dist
+          npm pack --pack-destination npm-dist
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: npm-dist
+          path: packages/jupyterlite-webmcp/npm-dist/
+
   publish-testpypi:
     if: github.event_name == 'workflow_dispatch'
     needs: build
@@ -105,32 +119,34 @@ jobs:
       contents: read
       id-token: write # OIDC token for trusted publishing and provenance
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
-          node-version-file: .nvmrc
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
-      - working-directory: packages/jupyterlite-webmcp
-        run: |
-          npm ci
-          npm run build:lib:prod
       # Trusted publishing (OIDC) needs npm >= 11.5.1.
       - name: Upgrade npm for trusted publishing
         run: npm install -g npm@latest && npm --version
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: npm-dist
+          path: npm-dist/
       - name: Publish to npm
-        working-directory: packages/jupyterlite-webmcp
         # A re-run after a later step failed must not die on a version that is
         # already there, but only if the registry holds this exact tarball.
         run: |
-          spec=$(node -p "const p=require('./package.json'); p.name+'@'+p.version")
-          published=$(npm view "$spec" dist.integrity 2>/dev/null || true)
+          tarball=$(ls npm-dist/*.tgz)
+          spec=$(tar -xzOf "$tarball" package/package.json | node -p "const p=JSON.parse(require('fs').readFileSync(0)); p.name+'@'+p.version")
+          if ! published=$(npm view "$spec" dist.integrity 2>err.log); then
+            grep -q E404 err.log || { cat err.log; exit 1; }
+            published=
+          fi
           if [ -z "$published" ]; then
-            npm publish --provenance --access public
+            npm publish "./$tarball" --provenance --access public
             exit 0
           fi
-          packed=$(npm pack --dry-run --json --ignore-scripts | node -p "JSON.parse(require('fs').readFileSync(0))[0].integrity")
-          if [ "$published" != "$packed" ]; then
-            echo "::error::$spec is already on npm with different contents ($published, built $packed)."
+          built="sha512-$(openssl dgst -sha512 -binary "$tarball" | base64 -w0)"
+          if [ "$published" != "$built" ]; then
+            echo "::error::$spec is already on npm with different contents ($published, built $built)."
             exit 1
           fi
           echo "$spec is already published with identical contents; skipping."

@@ -83,6 +83,7 @@ export class ProposalMarkers implements IDisposable {
     this._announcer = document.createElement('div');
     this._announcer.className = 'jp-webmcp-srOnly';
     this._announcer.setAttribute('role', 'status');
+    this._announcer.setAttribute('aria-atomic', 'true');
     document.body.appendChild(this._announcer);
 
     store.changed.connect(this._onChanged, this);
@@ -136,6 +137,12 @@ export class ProposalMarkers implements IDisposable {
 
     const pending = this._store.pending.filter(p => p.notebookPath === panel.context.path);
     const pendingByCell = new Map(pending.map(p => [p.cellId, p]));
+    const live = new Set(this._store.pending.map(p => p.id));
+    for (const id of this._announced) {
+      if (!live.has(id)) {
+        this._announced.delete(id);
+      }
+    }
 
     for (const [cellId, entry] of Array.from(this._banners.entries())) {
       if (pendingByCell.get(cellId)?.id !== entry.proposalId) {
@@ -203,7 +210,12 @@ export class ProposalMarkers implements IDisposable {
       return;
     }
     this._announced.add(proposal.id);
-    this._announcer.textContent = `New proposed change from ${proposal.tool}, awaiting your review.`;
+    // A fresh node each time: identical text in place would not be re-read.
+    const line = document.createElement('div');
+    line.textContent = `New proposed change from ${proposal.tool}, awaiting your review.`;
+    this._announcement?.remove();
+    this._announcement = line;
+    this._announcer.appendChild(line);
   }
 
   private _clearBanners(): void {
@@ -277,6 +289,7 @@ export class ProposalMarkers implements IDisposable {
 
   private _isDisposed = false;
   private _announced = new Set<string>();
+  private _announcement: HTMLElement | null = null;
   private _announcer: HTMLElement | null = null;
   private _banners = new Map<string, IBannerEntry>();
   private _awaitedWidgets = new WeakSet<object>();
