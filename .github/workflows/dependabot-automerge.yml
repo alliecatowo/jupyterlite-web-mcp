@@ -1,9 +1,9 @@
 name: Bot PR auto-merge
 
 # Enables auto-merge on PRs opened by our maintenance bots (Dependabot, and
-# Copilot's CodeQL autofixes only: other Copilot PRs get a normal review). This workflow approves nothing. GitHub merges each one only
-# once the required review and checks (build, test, analyze) pass, so a change that breaks
-# the build or tests is never merged.
+# Copilot's CodeQL autofixes only: other Copilot PRs get a normal review). This
+# workflow approves nothing. GitHub merges each one only once the required review
+# and checks (build, test, analyze) pass.
 #
 # Safety: it never checks out or runs code from the PR; it only acts on PRs
 # authored by the bots below, from a branch in this repository (never a fork), and
