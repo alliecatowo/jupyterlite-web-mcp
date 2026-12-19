@@ -126,7 +126,7 @@ export async function openNotebook(page: Page, path: string): Promise<any> {
 /** The notebook widget the user is actually looking at. */
 export function activeNotebook(page: Page) {
   return page
-    .locator('.jp-NotebookPanel .jp-Notebook:visible')
+    .locator('.jp-NotebookPanel:not(.lm-mod-hidden) .jp-Notebook:visible')
     .first();
 }
 
