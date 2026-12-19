@@ -25,7 +25,7 @@ import {
   IThread,
   normalizeReview,
   REVIEW_METADATA_KEY,
-  REVIEW_SCHEMA_VERSION,
+  reviewForWrite,
   ThreadStatus,
   upsertThread,
   withMessage,
@@ -159,30 +159,29 @@ export class ReviewStore {
 
   /** A display fallback must never become the basis of a write. */
   private _readForWrite(panel: NotebookPanel): IReviewData {
+    let result: ReturnType<typeof reviewForWrite> | undefined;
     try {
       const shared = panel.context.model
         .sharedModel as unknown as ISharedMetadata;
-      const raw = shared.getMetadata()[REVIEW_METADATA_KEY] as
-        | IReviewData
-        | undefined;
-      if (raw === undefined) {
-        return emptyReview();
-      }
-      const data = normalizeReview(raw);
-      if (
-        raw.version === REVIEW_SCHEMA_VERSION &&
-        Array.isArray(raw.threads) &&
-        raw.threads.length === data.threads.length &&
-        data.threads.every(
-          (thread, i) => thread.messages.length === raw.threads[i].messages.length
-        )
-      ) {
-        return data;
-      }
+      const metadata = shared.getMetadata() ?? {};
+      result = reviewForWrite(metadata[REVIEW_METADATA_KEY]);
     } catch {
       // Never expose the underlying notebook error to an agent.
     }
-    throw toolError('INTERNAL_ERROR', 'Cannot safely read existing review comments.');
+    if (typeof result === 'object') {
+      return result;
+    }
+    const reason =
+      result === 'newer'
+        ? 'they were saved in a newer format'
+        : result === 'lossy'
+          ? 'rewriting them would lose stored data'
+          : 'they could not be read';
+    throw toolError(
+      'COMMENT_DATA_UNSAFE',
+      `Review comments in "${panel.context.path}" were left unchanged: ${reason}.`,
+      { notebookPath: panel.context.path }
+    );
   }
 
   /** Persist review data into the live notebook model. */
@@ -219,7 +218,11 @@ export class ReviewStore {
     return this._requireFrom(panel, threadId, this.read(panel));
   }
 
-  private _requireFrom(panel: NotebookPanel, threadId: string, data: IReviewData): IThread {
+  private _requireFrom(
+    panel: NotebookPanel,
+    threadId: string,
+    data: IReviewData
+  ): IThread {
     const thread = findThread(data, threadId);
     if (!thread) {
       throw commentNotFound(panel, threadId);
@@ -326,6 +329,7 @@ export class ReviewStore {
    */
   reanchor(panel: NotebookPanel, threadId: string, anchor: IAnchor): IThread {
     this._validateAnchor(panel, anchor);
+    this.requireThread(panel, threadId);
     const data = this._readForWrite(panel);
     const thread = this._requireFrom(panel, threadId, data);
     const updated: IThread = {
@@ -344,11 +348,12 @@ export class ReviewStore {
     body: string,
     author: IAuthor
   ): IThread {
+    const current = this.requireThread(panel, threadId);
+    if (author.kind === 'agent') {
+      this.assertThreadAccessible(panel, current, 'write');
+    }
     const data = this._readForWrite(panel);
     const thread = this._requireFrom(panel, threadId, data);
-    if (author.kind === 'agent') {
-      this.assertThreadAccessible(panel, thread, 'write');
-    }
     const updated = withMessage(thread, this._boundBody(body), author);
     this.write(panel, upsertThread(data, updated));
     return updated;
@@ -362,11 +367,12 @@ export class ReviewStore {
     resolutionMessage?: string | null,
     author?: IAuthor
   ): IThread {
+    const current = this.requireThread(panel, threadId);
+    if (author?.kind === 'agent') {
+      this.assertThreadAccessible(panel, current, 'write');
+    }
     const data = this._readForWrite(panel);
     let thread = this._requireFrom(panel, threadId, data);
-    if (author?.kind === 'agent') {
-      this.assertThreadAccessible(panel, thread, 'write');
-    }
     if (resolutionMessage && author) {
       thread = withMessage(thread, this._boundBody(resolutionMessage), author);
     }

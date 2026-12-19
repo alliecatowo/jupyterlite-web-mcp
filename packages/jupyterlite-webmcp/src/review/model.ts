@@ -303,6 +303,58 @@ export function normalizeReview(raw: unknown): IReviewData {
 }
 
 /**
+ * Whether every value in `raw` survives unchanged in `kept`. `kept` may add
+ * fields (defaults), but may not drop or change any.
+ */
+function isPreserved(raw: unknown, kept: unknown): boolean {
+  if (raw === null || typeof raw !== 'object') {
+    return Object.is(raw, kept);
+  }
+  if (kept === null || typeof kept !== 'object') {
+    return false;
+  }
+  if (Array.isArray(raw)) {
+    return (
+      Array.isArray(kept) &&
+      raw.length === kept.length &&
+      raw.every((value, i) => isPreserved(value, kept[i]))
+    );
+  }
+  return (
+    !Array.isArray(kept) &&
+    Object.entries(raw).every(
+      ([key, value]) =>
+        Object.prototype.hasOwnProperty.call(kept, key) &&
+        isPreserved(value, (kept as Record<string, unknown>)[key])
+    )
+  );
+}
+
+/**
+ * The stored review data as a safe basis for rewriting it. A missing or older
+ * `version` is upgraded. Returns `'newer'` for a later schema version, and
+ * `'lossy'` when writing the normalized data back would drop or change
+ * anything that is stored now. Absent (`undefined` or `null`) data is empty.
+ */
+export function reviewForWrite(raw: unknown): IReviewData | 'newer' | 'lossy' {
+  if (raw === undefined || raw === null) {
+    return emptyReview();
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return 'lossy';
+  }
+  const { version, ...rest } = raw as Record<string, unknown>;
+  if (typeof version === 'number' && version > REVIEW_SCHEMA_VERSION) {
+    return 'newer';
+  }
+  if (version !== undefined && typeof version !== 'number') {
+    return 'lossy';
+  }
+  const data = normalizeReview(raw);
+  return isPreserved(rest, data) ? data : 'lossy';
+}
+
+/**
  * Creates a new, open thread anchored at `anchor`, with a single message
  * `body` written by `author`.
  */

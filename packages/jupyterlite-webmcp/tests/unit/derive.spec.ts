@@ -318,6 +318,7 @@ describe('deriveActivity: failure phrasing', () => {
       'WEBMCP_UNAVAILABLE',
       'COMMENT_NOT_FOUND',
       'COMMENT_ANCHOR_STALE',
+      'COMMENT_DATA_UNSAFE',
       'CELL_ACCESS_DENIED',
       'NOTEBOOK_ACCESS_DENIED',
       'INTERNAL_ERROR',
