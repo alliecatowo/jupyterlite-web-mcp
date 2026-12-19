@@ -3,7 +3,8 @@ import { openLab } from './utils';
 
 test.describe('without the WebMCP shim', () => {
   test('the app loads and works normally with no WebMCP present', async ({ page }) => {
-    test.setTimeout(300_000);
+    // Allows for a slow Pyodide boot (240s) plus the reload afterwards.
+    test.setTimeout(600_000);
     const pageErrors: Error[] = [];
     page.on('pageerror', err => pageErrors.push(err));
 
@@ -50,10 +51,14 @@ test.describe('without the WebMCP shim', () => {
     expect(before.outputs).toHaveLength(1);
     await page.evaluate(() => (window as any).jupyterapp.commands.execute('docmanager:save'));
     await page.reload();
-    await page.waitForFunction(() =>
-      (window as any).jupyterapp?.shell.currentWidget?.context?.path === 'scratch.ipynb'
+    await page.waitForFunction(() => !!(window as any).jupyterapp, null, { timeout: 120_000 });
+    await page.evaluate(() => (window as any).jupyterapp.restored);
+    await page.waitForFunction(
+      () => (window as any).jupyterapp.shell.currentWidget?.context?.path === 'scratch.ipynb',
+      null,
+      { timeout: 120_000 }
     );
-    await expect(output).toHaveText('2');
+    await expect(output).toHaveText('2', { timeout: 120_000 });
     expect(await snapshot()).toEqual(before);
 
     expect(pageErrors, `uncaught page errors after run: ${pageErrors.map(e => e.message).join(', ')}`).toEqual([]);

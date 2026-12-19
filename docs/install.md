@@ -51,12 +51,14 @@ cells through the WebMCP tools).
 
 ## JupyterLite
 
-Use Python 3.11+ on the build machine for this repository’s JupyterLite 0.9
+Use Python 3.11+ on the build machine for this repository's JupyterLite 0.9
 demo with JupyterLab 4.7 and Notebook 7.7. The browser runs a separate
 Pyodide environment. Installing a library on the build machine does not
 automatically make it available to notebook cells.
 
-Add the extension to your site’s build requirements in `requirements.txt`.
+Add `jupyterlite-webmcp` to your site's build requirements in
+`requirements.txt` (or an equivalent lockfile), unpinned or version-pinned,
+same as any other requirement.
 
 ```text
 jupyterlite-webmcp
