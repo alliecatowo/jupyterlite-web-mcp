@@ -53,12 +53,19 @@ export interface IProposalTarget {
  */
 export type ProposalStatus = 'pending' | 'accepted' | 'denied' | 'aborted' | 'failed';
 
+/** Where a proposal came from: a connected WebMCP agent or the local walkthrough example. */
+export type ProposalOrigin = 'agent' | 'example';
+
 /** A pending or resolved proposed edit. */
 export interface IProposal extends IProposalTarget {
   /** Unique id for this proposal. */
   id: string;
   /** The WebMCP tool this proposal was created for, e.g. `jupyter_update_cell`. */
   tool: string;
+  /** Whether this came from an external agent call or the built-in local walkthrough. */
+  origin?: ProposalOrigin;
+  /** Optional plain-language explanation shown in the inline review banner. */
+  summary?: string;
   /** Cell source before the proposed change. */
   before: string;
   /** Cell source the proposal would write if accepted. */
@@ -193,7 +200,14 @@ export class ProposeStore {
    */
   propose(
     target: IProposalTarget,
-    params: { before: string; after: string; expectedSourceHash: string; tool: string },
+    params: {
+      before: string;
+      after: string;
+      expectedSourceHash: string;
+      tool: string;
+      origin?: ProposalOrigin;
+      summary?: string;
+    },
     signal?: AbortSignal
   ): { proposal: IProposal; decision: Promise<IProposalDecision> } {
     const existing = this.pendingFor(target);
@@ -207,6 +221,8 @@ export class ProposeStore {
       notebookPath: target.notebookPath,
       cellId: target.cellId,
       tool: params.tool,
+      ...(params.origin ? { origin: params.origin } : {}),
+      ...(params.summary ? { summary: params.summary } : {}),
       before: params.before,
       after: params.after,
       expectedSourceHash: params.expectedSourceHash,

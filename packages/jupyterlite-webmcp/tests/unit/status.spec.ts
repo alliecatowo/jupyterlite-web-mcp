@@ -29,6 +29,12 @@ function state(partial: Partial<IWebMCPState>): IWebMCPState {
 }
 
 describe('describeLiveState', () => {
+  it('does not show updating after an edit was declined', () => {
+    expect(
+      describeLiveState(event({ kind: 'write', proposalDenied: true }))
+    ).toBeNull();
+  });
+
   it('returns null with no event', () => {
     expect(describeLiveState(null)).toBeNull();
   });

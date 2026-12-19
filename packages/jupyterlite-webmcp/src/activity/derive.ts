@@ -392,8 +392,15 @@ export function deriveActivity(facts: IInvocationFacts): Omit<IActivityEvent, 'i
   }
 
   let summary: string;
+  let proposalDenied = false;
   try {
-    summary = ok ? successSummary(tool, payload, input) : failureSummary(tool, errorCode);
+    proposalDenied =
+      ok && tool === 'jupyter_update_cell' &&
+      get(payload, 'status') === 'denied' &&
+      get(payload, 'code') === 'PROPOSAL_DENIED';
+    summary = proposalDenied
+      ? 'proposed an edit that was declined'
+      : ok ? successSummary(tool, payload, input) : failureSummary(tool, errorCode);
   } catch {
     summary = ok ? 'did something in the notebook' : 'could not complete that action';
   }
@@ -407,6 +414,9 @@ export function deriveActivity(facts: IInvocationFacts): Omit<IActivityEvent, 'i
     summary,
     durationMs
   };
+  if (proposalDenied) {
+    event.proposalDenied = true;
+  }
   if (!ok && errorCode) {
     event.errorCode = errorCode;
   }

@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { installWebMCPShim } from './webmcp-shim';
 
 /**
@@ -140,6 +140,11 @@ export async function setCellSourceAsHuman(page: Page, cellId: string, source: s
     ([id, src]) => {
       const app = (window as any).jupyterapp;
       const panel = app.shell.currentWidget;
+      if (!panel || !panel.context?.model) {
+        throw new Error(
+          `setCellSourceAsHuman(${id}): no active notebook in app.shell.currentWidget`
+        );
+      }
       const cells = panel.context.model.cells;
       for (let i = 0; i < cells.length; i++) {
         if (cells.get(i).id === id) {
@@ -158,6 +163,11 @@ export async function getCellSource(page: Page, cellId: string): Promise<string 
   return page.evaluate(id => {
     const app = (window as any).jupyterapp;
     const panel = app.shell.currentWidget;
+    if (!panel || !panel.context?.model) {
+      throw new Error(
+        `getCellSource(${id}): no active notebook in app.shell.currentWidget`
+      );
+    }
     const cells = panel.context.model.cells;
     for (let i = 0; i < cells.length; i++) {
       if (cells.get(i).id === id) {
@@ -174,6 +184,11 @@ export async function selectSourceRange(page: Page, cellId: string, text: string
     async ([id, needle]) => {
       const app = (window as any).jupyterapp;
       const panel = app.shell.currentWidget;
+      if (!panel || !panel.context?.model) {
+        throw new Error(
+          `selectSourceRange(${id}): no active notebook in app.shell.currentWidget`
+        );
+      }
       const cells = panel.context.model.cells;
       let index = -1;
       for (let i = 0; i < cells.length; i++) {
@@ -203,4 +218,97 @@ export async function selectSourceRange(page: Page, cellId: string, text: string
     },
     [cellId, text] as const
   );
+}
+
+/**
+ * Wait until `app.shell.currentWidget` is a live, ready notebook widget (and,
+ * when given, matches `expectedPath`) and return its workspace path.
+ */
+export async function waitForActiveNotebook(
+  page: Page,
+  expectedPath?: string
+): Promise<string> {
+  let activePath = '';
+  const readActivePath = async (): Promise<string | null> => {
+    const path = await page.evaluate(async () => {
+      const panel = (window as any).jupyterapp?.shell?.currentWidget;
+      if (!panel || panel.isDisposed || !panel.context) {
+        return null;
+      }
+      await panel.context.ready;
+      if (
+        panel.isDisposed ||
+        (window as any).jupyterapp?.shell?.currentWidget !== panel ||
+        !panel.context.model?.cells
+      ) {
+        return null;
+      }
+      return typeof panel.context.path === 'string' &&
+        panel.context.path.length > 0
+        ? panel.context.path
+        : null;
+    });
+    if (path !== null) {
+      activePath = path;
+    }
+    return path;
+  };
+  if (expectedPath !== undefined) {
+    await expect.poll(readActivePath).toBe(expectedPath);
+  } else {
+    await expect.poll(readActivePath).not.toBeNull();
+  }
+  return activePath;
+}
+
+/**
+ * Wait until JupyterLab's throttled `LayoutRestorer` / `StateDB` write has
+ * persisted `expectedPath` as the current restored notebook in the `'default'`
+ * workspace so a subsequent `page.reload()` restores the updated path.
+ */
+export async function waitForSavedWorkspaceNotebook(
+  page: Page,
+  expectedPath: string
+): Promise<void> {
+  const key = 'notebook:' + expectedPath;
+  await expect
+    .poll(() =>
+      page.evaluate(async notebookKey => {
+        const workspaces = (window as any).jupyterapp?.serviceManager?.workspaces;
+        if (!workspaces || typeof workspaces.fetch !== 'function') {
+          return { hasEntry: false, current: null };
+        }
+        const workspace = await workspaces.fetch('default');
+        const data = workspace?.data as Record<string, any> | undefined;
+        return {
+          hasEntry: Boolean(data?.[notebookKey]),
+          current: data?.['layout-restorer:data']?.main?.current ?? null
+        };
+      }, key)
+    )
+    .toEqual({ hasEntry: true, current: key });
+}
+
+/**
+ * Safari's default keyboard navigation skips buttons on Tab; Option+Tab visits
+ * every control, so keyboard journeys use it on WebKit.
+ */
+export function tabKey(page: Page): string {
+  return page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab';
+}
+
+/** True at phone widths, where JupyterLab collapses side panels and hides status items. */
+export function isPhoneViewport(page: Page): boolean {
+  return (page.viewportSize()?.width ?? 1280) < 600;
+}
+
+/**
+ * Page errors that matter. Pyodide in WebKit sometimes raises `NoGilError` after
+ * a successful run; it is upstream and does not affect the result.
+ */
+export function unexpectedPageErrors(page: Page, errors: unknown[]): unknown[] {
+  if (page.context().browser()?.browserType().name() !== 'webkit') {
+    return errors;
+  }
+  return errors.filter(e => !String(e).includes('NoGilError'));
 }

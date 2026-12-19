@@ -149,7 +149,7 @@ export class ActivityMarkers implements IDisposable {
       return;
     }
     const latest = events[0];
-    if (latest.cellIds.length === 0) {
+    if (latest.proposalDenied || latest.cellIds.length === 0) {
       return;
     }
     for (const cellId of latest.cellIds) {

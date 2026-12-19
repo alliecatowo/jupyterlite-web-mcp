@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#faf5e8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#232a2e" media="(prefers-color-scheme: dark)" />
+    <title>JupyterLite WebMCP — Browser-local notebooks with inline agent review</title>
+    <meta
+      name="description"
+      content="Free, open-source JupyterLite workspace and JupyterLab extension. Run Python locally in your browser, review proposed edits as inline diffs, and expose 22 WebMCP tools to compatible browser agents. No account, no server, no API keys."
+    />
+    <link rel="stylesheet" href="./landing.css" />
+    <noscript>
+      <style>
+        #capability-pill, #theme-toggle, #copy-install-btn, .stage-tabs, .proposal-preview-actions { display: none; }
+      </style>
+    </noscript>
+    <script id="jupyter-config-data" type="application/json" data-jupyter-lite-root=".">
+      {}
+    </script>
+    <script>
+      (function () {
+        try {
+          var saved = window.localStorage.getItem('jl-webmcp-theme');
+          if (saved === 'dark' || saved === 'light') {
+            document.documentElement.setAttribute('data-theme', saved);
+          }
+        } catch (_err) {
+          /* Ignore restricted storage environments. */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="./" aria-label="JupyterLite WebMCP home">
+          <span class="brand-mark" aria-hidden="true">In[1]</span>
+          <span class="brand-name">JupyterLite WebMCP</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary">
+          <a href="#walkthrough">Walkthrough</a>
+          <a href="#notebooks">Notebooks</a>
+          <a href="#safeguards">Controls</a>
+          <a href="#install">Install</a>
+        </nav>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            class="icon-btn"
+            id="theme-toggle"
+            aria-pressed="false"
+            aria-label="Switch color theme"
+          >
+            <svg class="icon-sun" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <circle cx="10" cy="10" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <path
+                d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <path
+                d="M14.8 12.6A5.8 5.8 0 0 1 7.4 5.2a6 6 0 1 0 7.4 7.4Z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span class="theme-label">Theme</span>
+          </button>
+          <a
+            class="btn btn-primary btn-compact"
+            href="./lab/index.html?path=customer-analysis.ipynb&webmcp_walkthrough=1"
+          >
+            Open<span class="header-long"> notebook</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="hero">
+        <div class="shell hero-grid">
+          <div class="hero-copy">
+            <div
+              class="capability-pill"
+              id="capability-pill"
+              data-state="checking"
+              role="status"
+              aria-live="polite"
+            >
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="capability-pill-text">Checking browser WebMCP support…</span>
+            </div>
+
+            <h1>
+              Your notebook is already in the browser.<br />
+              Review edits inline.
+            </h1>
+
+            <p class="hero-lede">
+              Open a real Python notebook and fix a conversion rate. Compare the proposed change,
+              decide what to keep, then run it in your browser. Free to try, with no sign-in or API key.
+            </p>
+
+            <div class="hero-cta">
+              <a
+                class="btn btn-primary"
+                id="hero-launch-walkthrough"
+                href="./lab/index.html?path=customer-analysis.ipynb&webmcp_walkthrough=1"
+              >
+                Try the sample notebook
+              </a>
+              <a
+                class="btn btn-secondary"
+                id="hero-launch-lab"
+                href="./lab/index.html?path=customer-analysis.ipynb&amp;webmcp_walkthrough=0"
+              >
+                Skip the guide
+              </a>
+            </div>
+
+            <div class="capability-card" id="capability-card" data-state="checking">
+              <div class="capability-head">
+                <strong id="capability-title">Browser-local notebook with WebMCP support</strong>
+                <span class="capability-tag" id="capability-tag">Feature check</span>
+              </div>
+              <p class="capability-body" id="capability-body">
+                Open any sample notebook to run Python locally in your browser with Pyodide, review
+                proposed diffs inline, and publish 22 tools when your browser exposes
+                <code>document.modelContext</code>.
+              </p>
+              <noscript>
+                <p class="capability-body noscript-fallback">
+                  JavaScript is disabled in this browser. Live WebMCP feature detection and
+                  JupyterLite's in-browser Python kernel require JavaScript. You can still read this
+                  overview or install the extension locally via
+                  <code>pip install jupyterlite-webmcp</code>.
+                </p>
+              </noscript>
+              <details class="capability-details" id="capability-details">
+                <summary>How browser agent support works</summary>
+                <div class="capability-details-body">
+                  <p>
+                    WebMCP (<code>document.modelContext</code>) is an emerging browser API and is not
+                    enabled in most browsers yet. This site never fakes an agent connection or ships
+                    a polyfill.
+                  </p>
+                  <ul>
+                    <li>
+                      <strong>In this sample</strong> a built-in example suggests an edit to
+                      <code>customer-analysis.ipynb</code>. The review controls are the same ones
+                      used for agent proposals.
+                    </li>
+                    <li>
+                      <strong>For live suggestions</strong> use a browser and agent that support
+                      WebMCP. Open the Agent panel and select Propose mode before asking for
+                      a cell update. The API alone cannot start an agent.
+                    </li>
+                  </ul>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <aside class="stage-card" aria-label="Interactive preview of the sample notebook proposal">
+            <div class="stage-chrome">
+              <div class="stage-file">
+                <span class="stage-dot" aria-hidden="true"></span>
+                <span class="mono">customer-analysis.ipynb</span>
+                <span class="stage-badge">Pyodide · browser-local</span>
+              </div>
+              <div class="stage-tabs" role="tablist" aria-label="Preview walkthrough state">
+                <button
+                  type="button"
+                  role="tab"
+                  id="stage-tab-diff"
+                  aria-selected="true"
+                  aria-controls="stage-panel-diff"
+                  class="stage-tab is-active"
+                  data-stage-tab="diff"
+                >
+                  Inspect diff
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="stage-tab-accepted"
+                  aria-selected="false"
+                  aria-controls="stage-panel-accepted"
+                  class="stage-tab"
+                  data-stage-tab="accepted"
+                  tabindex="-1"
+                >
+                  After Accept &amp; Run
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="stage-tab-denied"
+                  aria-selected="false"
+                  aria-controls="stage-panel-denied"
+                  class="stage-tab"
+                  data-stage-tab="denied"
+                  tabindex="-1"
+                >
+                  After Deny
+                </button>
+              </div>
+            </div>
+
+            <div class="stage-body">
+              <div class="cell-preview">
+                <div class="cell-gutter" aria-hidden="true">In [4]:</div>
+                <div class="cell-content">
+                  <div class="cell-meta">
+                    <span class="mono">cell: conversion-rate</span>
+                    <span class="cell-access-pill">Agent access: Editable</span>
+                  </div>
+
+                  <div
+                    id="stage-panel-diff"
+                    role="tabpanel"
+                    aria-labelledby="stage-tab-diff"
+                    data-stage-panel="diff"
+                  >
+                    <pre class="code-block"><code>converted = working["converted"].sum()
+
+# Conversion against the funnel baseline
+conversion_rate = converted / visitors
+
+print(f"converted: {converted}")
+print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
+
+                    <div class="proposal-preview">
+                      <div class="proposal-preview-head">
+                        <span class="proposal-preview-title">
+                          Example proposal (local) — jupyter_update_cell
+                        </span>
+                        <span class="proposal-preview-stat mono">-1 / +1</span>
+                      </div>
+                      <p class="proposal-preview-note">
+                        Use <code>eligible_sessions</code> (1,223 paid checkout sessions) instead of
+                        <code>visitors</code> (1,778 sessions including free tier).
+                      </p>
+                      <pre class="diff-block" aria-label="Unified diff preview"><code><span class="diff-ctx">  # Conversion against the funnel baseline</span><span class="diff-del">- conversion_rate = converted / visitors</span><span class="diff-add">+ conversion_rate = converted / eligible_sessions</span></code></pre>
+                      <div class="proposal-preview-actions">
+                        <button type="button" class="mock-btn mock-accept" data-preview="accepted">Preview Accept &amp; Run</button>
+                        <button type="button" class="mock-btn mock-deny" data-preview="denied">Preview Deny</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    id="stage-panel-accepted"
+                    role="tabpanel"
+                    aria-labelledby="stage-tab-accepted"
+                    data-stage-panel="accepted"
+                    hidden
+                  >
+                    <pre class="code-block"><code>converted = working["converted"].sum()
+
+# Conversion against the funnel baseline
+conversion_rate = converted / eligible_sessions
+
+print(f"converted: {converted}")
+print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
+                    <div class="output-preview output-preview-ok">
+                      <div class="output-label">
+                        <span>Out [4] · Example output</span>
+                        <span class="mono">1 line changed</span>
+                      </div>
+                      <pre class="output-text"><code>converted: 36
+conversion rate: 2.9%</code></pre>
+                      <p class="output-caption">
+                        Up from <code>2.0%</code> (36 / 1,778) once free-tier sessions are excluded.
+                        If you edit the cell manually first, <code>STALE_CELL</code> refuses the
+                        proposal and keeps your code untouched.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div
+                    id="stage-panel-denied"
+                    role="tabpanel"
+                    aria-labelledby="stage-tab-denied"
+                    data-stage-panel="denied"
+                    hidden
+                  >
+                    <pre class="code-block"><code>converted = working["converted"].sum()
+
+# Conversion against the funnel baseline
+conversion_rate = converted / visitors
+
+print(f"converted: {converted}")
+print(f"conversion rate: {conversion_rate:.1%}")</code></pre>
+                    <div class="output-preview output-preview-denied">
+                      <div class="output-label">
+                        <span>Proposal denied · Cell untouched</span>
+                        <span class="mono">PROPOSAL_DENIED</span>
+                      </div>
+                      <pre class="output-text"><code>{
+  "status": "denied",
+  "code": "PROPOSAL_DENIED",
+  "reason": "Keep all-session baseline for this slide."
+}</code></pre>
+                      <p class="output-caption">
+                        Denial is a normal structured response, not a crash—so a connected agent
+                        sees why you declined and can revise on its next turn.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stage-footer">
+              <span>Interactive preview · Your notebook stays unchanged.</span>
+              <a
+                class="stage-link"
+                href="./lab/index.html?path=customer-analysis.ipynb&webmcp_walkthrough=1"
+              >
+                Try this live →
+              </a>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section" id="walkthrough">
+        <div class="shell">
+          <div class="section-head">
+            <span class="cell-index mono" aria-hidden="true">In [1]:</span>
+            <h2>From a proposed edit to a running notebook</h2>
+            <p>
+              The sample suggests one change locally. You can review and run it without an
+              agent, an account or an API key.
+            </p>
+          </div>
+
+          <ol class="steps-grid">
+            <li class="step-card">
+              <div class="step-num mono" aria-hidden="true">01</div>
+              <h3>Open the sample notebook</h3>
+              <p>
+                Launch <code>customer-analysis.ipynb</code> directly in JupyterLite. The CSV data
+                and Python runtime stay inside your browser tab.
+              </p>
+            </li>
+            <li class="step-card">
+              <div class="step-num mono" aria-hidden="true">02</div>
+              <h3>Stage, inspect, deny or accept</h3>
+              <p>
+                Choose <strong>Try proposal</strong> in the notebook bar or
+                <strong>Stage example proposal</strong> in the Agent panel. Compare the two
+                lines. Deny keeps your code. Accept applies the edit if the cell is unchanged.
+              </p>
+            </li>
+            <li class="step-card">
+              <div class="step-num mono" aria-hidden="true">03</div>
+              <h3>Run the sample in Python</h3>
+              <p>
+                Run repeats three setup cells and executes <code>conversion-rate</code>.
+                With the sample data, the result changes from <code>2.0%</code> to
+                <code>2.9%</code>. The first run downloads Python packages.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section section-tinted" id="notebooks">
+        <div class="shell">
+          <div class="section-head">
+            <span class="cell-index mono" aria-hidden="true">In [2]:</span>
+            <h2>Included sample notebooks</h2>
+            <p>
+              Standard nbformat 4.5 notebooks bundled as static files. Open any notebook directly,
+              edit freely, and download standard <code>.ipynb</code> output anytime.
+            </p>
+          </div>
+
+          <div class="notebooks-grid">
+            <article class="notebook-card notebook-card-featured">
+              <div class="notebook-card-top">
+                <span class="notebook-pill">Recommended first run</span>
+                <span class="mono notebook-meta">9 cells · pandas + matplotlib</span>
+              </div>
+              <h3 class="mono">customer-analysis.ipynb</h3>
+              <p>
+                Paid-plan conversion, regional spend, and churn over 60 customer records. Contains
+                a real funnel denominator bug ready for the inline diff walkthrough.
+              </p>
+              <a
+                class="notebook-link"
+                href="./lab/index.html?path=customer-analysis.ipynb&webmcp_walkthrough=1"
+              >
+                Open with guided proposal →
+              </a>
+            </article>
+
+            <article class="notebook-card">
+              <div class="notebook-card-top">
+                <span class="notebook-pill notebook-pill-muted">Review exercise</span>
+                <span class="mono notebook-meta">17 cells</span>
+              </div>
+              <h3 class="mono">needs-review.ipynb</h3>
+              <p>
+                An active-accounts analysis with a cohort mismatch. Try
+                review threads, cell locks, and testing an attached agent.
+              </p>
+              <a class="notebook-link" href="./lab/index.html?path=needs-review.ipynb&amp;webmcp_walkthrough=0">
+                Open notebook →
+              </a>
+            </article>
+
+            <article class="notebook-card">
+              <div class="notebook-card-top">
+                <span class="notebook-pill notebook-pill-muted">Saved threads</span>
+                <span class="mono notebook-meta">5 comment threads</span>
+              </div>
+              <h3 class="mono">reviewed-analysis.ipynb</h3>
+              <p>
+                A finished human-and-agent investigation with open and resolved threads stored in
+                standard notebook metadata (<code>jupyterlite_webmcp_review</code>).
+              </p>
+              <a class="notebook-link" href="./lab/index.html?path=reviewed-analysis.ipynb&amp;webmcp_walkthrough=0">
+                Open notebook →
+              </a>
+            </article>
+
+            <article class="notebook-card">
+              <div class="notebook-card-top">
+                <span class="notebook-pill notebook-pill-muted">Blank canvas</span>
+                <span class="mono notebook-meta">1 cell</span>
+              </div>
+              <h3 class="mono">scratch.ipynb</h3>
+              <p>
+                A clean browser-local Python notebook for quick experiments without touching the
+                sample analyses.
+              </p>
+              <a class="notebook-link" href="./lab/index.html?path=scratch.ipynb&amp;webmcp_walkthrough=0">
+                Open notebook →
+              </a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="safeguards">
+        <div class="shell">
+          <div class="section-head">
+            <span class="cell-index mono" aria-hidden="true">In [3]:</span>
+            <h2>Built for control, compatibility, and honest status</h2>
+            <p>
+              Every guardrail runs locally in the extension—whether you use this static site or
+              install it into your own JupyterLab.
+            </p>
+          </div>
+
+          <dl class="facts-grid">
+            <div class="fact-item">
+              <dt>Your edits always win</dt>
+              <dd>
+                Every update and delete requires the exact <code>sourceHash</code> from a prior
+                read. If you type in a cell—even unsaved—a stale proposal is refused with
+                <code>STALE_CELL</code>.
+              </dd>
+            </div>
+            <div class="fact-item">
+              <dt>Inline Propose / Deny mode</dt>
+              <dd>
+                Select Propose in the Agent panel to review updates to existing cells.
+                Other tools, including execution, still run immediately.
+              </dd>
+            </div>
+            <div class="fact-item">
+              <dt>Per-cell &amp; notebook access</dt>
+              <dd>
+                Mark cells or whole notebooks <strong>Editable</strong>, <strong>Read-only</strong>,
+                or <strong>Hidden</strong>. These settings govern tool access.
+                They cannot isolate data in a shared Python kernel.
+              </dd>
+            </div>
+            <div class="fact-item">
+              <dt>Standard .ipynb files</dt>
+              <dd>
+                Comments and edit provenance live inside optional metadata keys
+                (<code>jupyterlite_webmcp_review</code> and <code>jupyterlite_webmcp</code>). Every
+                file remains a plain Jupyter notebook.
+              </dd>
+            </div>
+            <div class="fact-item">
+              <dt>22 structured WebMCP tools</dt>
+              <dd>
+                Read cells, run code, manage review threads and export Markdown. Only
+                connect an agent you trust with the notebook and its files.
+              </dd>
+            </div>
+            <div class="fact-item">
+              <dt>Free, static, zero lock-in</dt>
+              <dd>
+                MIT licensed, no accounts, no paywalls, no hosted backend required. Everything
+                executes in your browser tab or your own local Jupyter server.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="section section-tinted" id="install">
+        <div class="shell install-grid">
+          <div>
+            <span class="cell-index mono" aria-hidden="true">In [4]:</span>
+            <h2>Use it in your own JupyterLab, Notebook 7, or JupyterLite</h2>
+            <p class="install-copy">
+              Install the prebuilt extension from PyPI—no Node.js build required. In browsers without
+              <code>document.modelContext</code>, it stays quiet and leaves JupyterLab unaffected.
+            </p>
+            <div class="install-links">
+              <a href="https://alliecatowo.github.io/jupyterlite-web-mcp/quickstart">
+                Read the docs
+              </a>
+              <a href="https://pypi.org/project/jupyterlite-webmcp/">PyPI package</a>
+              <a href="https://github.com/alliecatowo/jupyterlite-web-mcp">GitHub repository</a>
+            </div>
+          </div>
+
+          <div class="terminal-card">
+            <div class="terminal-bar">
+              <span class="mono">shell · Python &gt;= 3.9</span>
+              <button
+                type="button"
+                class="copy-btn"
+                id="copy-install-btn"
+                aria-label="Copy install commands"
+              >
+                Copy
+              </button>
+            </div>
+            <pre class="terminal-code" id="install-snippet"><code>pip install jupyterlite-webmcp
+jupyter lab</code></pre>
+            <div class="sr-only" id="copy-status" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <p>
+          <strong>JupyterLite WebMCP</strong> · MIT License · Free &amp; open source. No account, no
+          tracking, no paywall.
+        </p>
+        <p class="footer-meta">
+          OpenAI WebMCP Challenge winner · Created by
+          <a href="https://github.com/alliecatowo">Allison Coleman</a> with
+          <a href="https://github.com/mennymendoza">Juan Mendoza</a>.
+        </p>
+      </div>
+    </footer>
+
+    <script src="./landing.js" defer></script>
+  </body>
+</html>
