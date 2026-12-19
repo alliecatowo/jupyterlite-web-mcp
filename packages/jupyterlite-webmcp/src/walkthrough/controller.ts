@@ -169,9 +169,10 @@ export class WalkthroughController implements IDisposable {
     Signal.clearData(this);
   }
 
-  /** A run settling after a notebook switch still owns the execution lock. */
+  /** A run settling after a notebook switch still locks that notebook. */
   get isRunInFlight(): boolean {
-    return this._running;
+    const panel = this._env.tracker.currentWidget;
+    return !!panel && this._runningPanels.has(panel);
   }
 
   /** Inspects the currently focused notebook for a deterministic proposal match. */
@@ -296,7 +297,7 @@ export class WalkthroughController implements IDisposable {
     }
     await panel.context.ready;
 
-    if (panel !== this._env.tracker.currentWidget || this._running) {
+    if (panel !== this._env.tracker.currentWidget || this.isRunInFlight) {
       return;
     }
     let match = this.inspectCurrent();
@@ -393,12 +394,6 @@ export class WalkthroughController implements IDisposable {
     const cellModel = panel.context.model.cells.get(index);
     const expectedSourceHash = hashCellSource(cellModel.type, candidate.before);
 
-    // Explicit human click on the walkthrough CTA turns Propose mode on so the
-    // UI accurately reflects that edits wait for inline Accept/Deny.
-    if (this._propose.mode !== 'propose') {
-      this._propose.setMode('propose');
-    }
-
     this._onBeforeFocusCell?.();
     const revealedCell = await revealCell(panel, index);
 
@@ -413,6 +408,15 @@ export class WalkthroughController implements IDisposable {
     // `proposeStore.propose(...)`, so `_onProposeChanged` below transitions
     // `phase` to `'pending'` and scrolls the newly painted banner into view
     // as soon as the proposal actually exists in the store.
+    // Explicit human click on the walkthrough CTA turns Propose mode on so the
+    // UI accurately reflects that edits wait for inline Accept/Deny. It is put
+    // back once this example is decided, so later agent edits are not held for
+    // a review the user never asked for.
+    const restoreDirect = this._propose.mode === 'direct';
+    if (restoreDirect) {
+      this._propose.setMode('propose');
+    }
+
     this._stagingTarget = {
       notebookPath: panel.context.path,
       cellId: candidate.cellId,
@@ -435,7 +439,11 @@ export class WalkthroughController implements IDisposable {
     }
 
     try {
-      const outcome = await pendingCall;
+      const outcome = await pendingCall.finally(() => {
+        if (restoreDirect && !this._isDisposed) {
+          this._propose.setMode('direct');
+        }
+      });
       if (
         this._isDisposed ||
         panel.isDisposed ||
@@ -534,7 +542,7 @@ export class WalkthroughController implements IDisposable {
 
   /** Replay setup on every run. Saved counts say nothing about this kernel. */
   async runVerifiedCells(): Promise<void> {
-    if (this._running || this._isDisposed) {
+    if (this._isDisposed || this.isRunInFlight) {
       return;
     }
     const panel = this._env.tracker.currentWidget;
@@ -565,8 +573,9 @@ export class WalkthroughController implements IDisposable {
       return;
     }
 
-    this._running = true;
+    this._runningPanels.add(panel);
     let current = 'setup';
+    let hintTimer: number | undefined;
     try {
       await panel.context.ready;
       if (
@@ -613,7 +622,7 @@ export class WalkthroughController implements IDisposable {
       });
       // A failed cold download can leave the kernel connected but silent.
       // Elapsed time alone cannot tell us whether execution has stopped.
-      this._runHintTimer = window.setTimeout(() => {
+      hintTimer = this._runHintTimer = window.setTimeout(() => {
         if (!panel.isDisposed && !panel.context.isDisposed) {
           this._slowRun = { panel, path };
           this._changed.emit();
@@ -722,8 +731,11 @@ export class WalkthroughController implements IDisposable {
         err instanceof Error ? err.message : String(err)
       );
     } finally {
-      this._clearRunHint();
-      this._running = false;
+      window.clearTimeout(hintTimer);
+      if (this._slowRun?.panel === panel) {
+        this._slowRun = null;
+      }
+      this._runningPanels.delete(panel);
       if (!this._isDisposed) {
         this._changed.emit();
       }
@@ -738,7 +750,8 @@ export class WalkthroughController implements IDisposable {
 
   private _runHintTimer: number | undefined;
   private _slowRun: { panel: NotebookPanel; path: string } | null = null;
-  private _running = false;
+  // Per notebook: a kernel that never replies must not disable the others.
+  private _runningPanels = new WeakSet<NotebookPanel>();
   private _notebookSelection = 0;
   private _sourceRevision = 0;
   private _watchedPanel: NotebookPanel | null = null;

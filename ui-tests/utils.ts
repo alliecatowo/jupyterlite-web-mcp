@@ -301,3 +301,14 @@ export function tabKey(page: Page): string {
 export function isPhoneViewport(page: Page): boolean {
   return (page.viewportSize()?.width ?? 1280) < 600;
 }
+
+/**
+ * Page errors that matter. Pyodide in WebKit sometimes raises `NoGilError` after
+ * a successful run; it is upstream and does not affect the result.
+ */
+export function unexpectedPageErrors(page: Page, errors: unknown[]): unknown[] {
+  if (page.context().browser()?.browserType().name() !== 'webkit') {
+    return errors;
+  }
+  return errors.filter(e => !String(e).includes('NoGilError'));
+}

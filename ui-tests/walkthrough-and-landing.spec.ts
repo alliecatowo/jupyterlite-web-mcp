@@ -8,7 +8,7 @@ import {
   setCellSourceAsHuman,
   waitForActiveNotebook,
   waitForSavedWorkspaceNotebook,
-  waitForTools, isPhoneViewport, tabKey } from './utils';
+  waitForTools, isPhoneViewport, tabKey, unexpectedPageErrors } from './utils';
 import { installWebMCPShim } from './webmcp-shim';
 
 async function waitForAppReady(page: Page): Promise<void> {
@@ -74,7 +74,7 @@ test.describe('landing page and browser-only walkthrough', () => {
     // Zero horizontal overflow
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(overflow).toBe(false);
-    expect(pageErrors).toEqual([]);
+    expect(unexpectedPageErrors(page, pageErrors)).toEqual([]);
     expect(failedRequests).toEqual([]);
   });
 
@@ -510,7 +510,7 @@ test.describe('landing page and browser-only walkthrough', () => {
     await expect(status).toContainText('working-filter');
     await expect(status).not.toContainText('2.9%');
     await expect(status).toContainText('run custom cells manually');
-    expect(pageErrors).toEqual([]);
+    expect(unexpectedPageErrors(page, pageErrors)).toEqual([]);
   });
 
   test('failure & keyboard a11y paths: access refusal blocks example proposal, keyboard controls work', async ({
@@ -559,7 +559,7 @@ test.describe('landing page and browser-only walkthrough', () => {
     await agentPanel.getByRole('button', { name: 'Retry proposal' }).click();
     await expect(page.locator('.jp-webmcp-proposal')).toBeVisible();
     await page.locator('.jp-webmcp-proposal-deny').click();
-    expect(pageErrors).toEqual([]);
+    expect(unexpectedPageErrors(page, pageErrors)).toEqual([]);
   });
 
   test('mobile phone layout (390x844): landing -> walkthrough ribbon -> inline diff -> accept & run without clipping', async ({
@@ -611,7 +611,7 @@ test.describe('landing page and browser-only walkthrough', () => {
     await expect(page.locator('.jp-webmcp-Panel-body')).toBeVisible();
     await page.locator('.jp-webmcp-panelClose').click();
 
-    expect(pageErrors).toEqual([]);
+    expect(unexpectedPageErrors(page, pageErrors)).toEqual([]);
   });
 
   for (const [width, height] of [
@@ -665,6 +665,22 @@ test.describe('landing page and browser-only walkthrough', () => {
       expect(await getCellSource(page, 'conversion-rate')).toContain('converted / visitors');
     });
   }
+
+  test('the example proposal puts Direct mode back once it is decided', async ({ page }) => {
+    test.skip(isPhoneViewport(page), 'Uses the Agent side panel, which phones collapse');
+    await page.addInitScript(installWebMCPShim);
+    await page.goto('/');
+    await page.locator('#hero-launch-walkthrough').click();
+    await waitForAppReady(page);
+    await waitForTools(page);
+    const agent = page.locator('.jp-webmcp-Panel-body');
+    const propose = agent.getByRole('button', { name: 'Propose mode' });
+    await expect(propose).toHaveAttribute('aria-pressed', 'false');
+    await agent.locator('.jp-webmcp-walkthrough-primary').click();
+    await expect(propose).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.jp-webmcp-proposal-deny').click();
+    await expect(propose).toHaveAttribute('aria-pressed', 'false');
+  });
 
   test('agent review stays distinct from the sample with a compatible test browser', async ({
     page
