@@ -10,6 +10,7 @@ export interface IRestoredWidget {
   readonly isDisposed: boolean;
   readonly isAttached: boolean;
   readonly isVisible: boolean;
+  readonly context?: unknown;
 }
 
 /** Minimal shell surface required to inspect and activate main-area widgets. */
@@ -131,4 +132,42 @@ export function activateRestoredMainWidget<T extends IRestoredWidget>(
 
   shell.activateById(target.id);
   return true;
+}
+
+/**
+ * Return `true` when the workspace already holds a restored document or
+ * non-launcher content widget in `'main'` (or in `tracker.currentWidget`),
+ * including hidden background tabs.
+ *
+ * Returns `false` when `shell.isDisposed` is `true`, or when `'main'` is
+ * empty or contains only `launcher-*` widgets without a non-null `context`.
+ */
+export function hasRestoredMainDocument<T extends IRestoredWidget>(
+  shell: Pick<IRestoredShell<T>, 'widgets'> & {
+    readonly isDisposed?: boolean;
+  },
+  tracker?: IRestoredTracker<T> | null
+): boolean {
+  if (shell.isDisposed) {
+    return false;
+  }
+
+  const tracked = tracker?.currentWidget ?? null;
+  if (tracked && !tracked.isDisposed) {
+    return true;
+  }
+
+  for (const widget of shell.widgets('main')) {
+    if (!widget || widget.isDisposed || !widget.isAttached) {
+      continue;
+    }
+    const hasContext = widget.context !== null && widget.context !== undefined;
+    const isLauncher =
+      typeof widget.id === 'string' && widget.id.startsWith('launcher-');
+    if (hasContext || !isLauncher) {
+      return true;
+    }
+  }
+
+  return false;
 }
