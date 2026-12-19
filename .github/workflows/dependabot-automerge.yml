@@ -1,17 +1,19 @@
 name: Bot PR auto-merge
 
 # Enables auto-merge on PRs opened by our maintenance bots (Dependabot, and
-# Copilot's CodeQL autofixes only: other Copilot PRs get a normal review). No approval is involved: the `main` ruleset lets
-# those bots bypass the required human review. GitHub then merges each one only
-# once the required checks (build, test, analyze) pass, so a change that breaks
+# Copilot's CodeQL autofixes only: other Copilot PRs get a normal review). This workflow approves nothing. GitHub merges each one only
+# once the required review and checks (build, test, analyze) pass, so a change that breaks
 # the build or tests is never merged.
 #
-# Safety: uses pull_request_target, so it never checks out or runs code from
-# the PR; it only acts on PRs authored by the bots below, from a branch in this
-# repository (never a fork), and never on drafts.
+# Safety: it never checks out or runs code from the PR; it only acts on PRs
+# authored by the bots below, from a branch in this repository (never a fork), and
+# never on drafts.
+#
+# Trigger: `pull_request`, not `pull_request_target`, which GitHub now blocks on
+# public repositories by default (runs end in `startup_failure`).
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
