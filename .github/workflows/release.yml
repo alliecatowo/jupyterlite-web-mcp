@@ -29,7 +29,7 @@ jobs:
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
-          node-version: 'latest'
+          node-version-file: .nvmrc
 
       - name: Check the tag matches the package version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -108,7 +108,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
-          node-version: 'latest'
+          node-version-file: .nvmrc
           registry-url: 'https://registry.npmjs.org'
       - working-directory: packages/jupyterlite-webmcp
         run: |
@@ -119,7 +119,21 @@ jobs:
         run: npm install -g npm@latest && npm --version
       - name: Publish to npm
         working-directory: packages/jupyterlite-webmcp
-        run: npm publish --provenance --access public
+        # A re-run after a later step failed must not die on a version that is
+        # already there, but only if the registry holds this exact tarball.
+        run: |
+          spec=$(node -p "const p=require('./package.json'); p.name+'@'+p.version")
+          published=$(npm view "$spec" dist.integrity 2>/dev/null || true)
+          if [ -z "$published" ]; then
+            npm publish --provenance --access public
+            exit 0
+          fi
+          packed=$(npm pack --dry-run --json --ignore-scripts | node -p "JSON.parse(require('fs').readFileSync(0))[0].integrity")
+          if [ "$published" != "$packed" ]; then
+            echo "::error::$spec is already on npm with different contents ($published, built $packed)."
+            exit 1
+          fi
+          echo "$spec is already published with identical contents; skipping."
 
   github-release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -133,6 +147,11 @@ jobs:
           name: dist
           path: dist/
       - name: Create the GitHub Release
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

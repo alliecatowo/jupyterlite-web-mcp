@@ -316,8 +316,10 @@ Then do the half that has nothing to do with prompting:
 - **Right-click any cell → Agent Access → Hidden**, then ask the agent to
   read it. Looked up by id, the cell is indistinguishable from one that does
   not exist, while you can still see and edit it perfectly.
-- **Edit a cell by hand without saving**, then ask the agent to rewrite it.
-  The write is refused and your text is untouched.
+- **Make the agent's copy stale.** Ask the agent to read a cell, then edit
+  that cell by hand (no save needed), then ask it to apply its change using
+  the `sourceHash` it already read. The write returns `STALE_CELL` and your
+  text is untouched. A fresh read lets it propose again.
 
 Other seeded notebooks: **`needs-review.ipynb`** (deliberate problems — hand
 it to an agent and ask for a review) and **`reviewed-analysis.ipynb`** (a
