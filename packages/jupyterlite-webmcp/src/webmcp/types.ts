@@ -57,4 +57,6 @@ export interface IWebMCPState {
   recent: IInvocationRecord[];
   /** Set when registration itself failed. */
   registrationError?: string;
+  /** Tools that failed to register and can be retried by calling `register` again. */
+  failedTools?: { name: string; error: string }[];
 }
