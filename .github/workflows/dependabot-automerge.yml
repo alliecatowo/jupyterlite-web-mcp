@@ -11,6 +11,11 @@ name: Bot PR auto-merge
 #
 # Trigger: `pull_request`, not `pull_request_target`, which GitHub now blocks on
 # public repositories by default (runs end in `startup_failure`).
+#
+# Token: Dependabot-triggered runs get a read-only GITHUB_TOKEN by default; the
+# `permissions:` block below grants the write access this job needs. See
+# https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions
+# Review: the required approval comes from ApprovaBot, not from this workflow.
 
 on:
   pull_request:
