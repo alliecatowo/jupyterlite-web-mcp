@@ -50,7 +50,12 @@ export class WebMCPStatus extends Widget {
     this._activity = activity ?? null;
     this._tracker = tracker ?? null;
     this.addClass('jp-webmcp-StatusItem');
+    this.node.setAttribute('role', 'button');
+    this.node.setAttribute('aria-haspopup', 'dialog');
+    this.node.setAttribute('aria-live', 'polite');
+    this.node.tabIndex = 0;
     this.node.addEventListener('click', this._onClick);
+    this.node.addEventListener('keydown', this._onKeyDown);
     registry.changed.connect(this._render, this);
     if (this._activity) {
       this._activity.changed.connect(this._onActivityChanged, this);
@@ -63,6 +68,7 @@ export class WebMCPStatus extends Widget {
       return;
     }
     this.node.removeEventListener('click', this._onClick);
+    this.node.removeEventListener('keydown', this._onKeyDown);
     if (this._liveTimer !== null) {
       clearTimeout(this._liveTimer);
       this._liveTimer = null;
@@ -117,13 +123,23 @@ export class WebMCPStatus extends Widget {
       describeInFlight(this._activity?.inFlight ?? [], this._resolveCellIndex) ??
       describeLiveState(latest, this._resolveCellIndex);
     const { text, title } = summarize(state, live);
-    this.node.textContent = text;
+    // Rewriting identical text would make screen readers announce it again.
+    if (this.node.textContent !== text) {
+      this.node.textContent = text;
+    }
     this.title.caption = title;
     // `this.title` is a Lumino `Title`, not a DOM node: it drives tab labels
     // and captions elsewhere in the shell, but nothing renders it as a
     // hovered tooltip on this status-bar item. Set the native `title`
     // attribute too so hovering the item actually shows something.
     this.node.title = title;
+  };
+
+  private _onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this._onClick();
+    }
   };
 
   private _onClick = (): void => {
