@@ -80,6 +80,12 @@ export class ProposalMarkers implements IDisposable {
     this._store = store;
     this._lifecycle = new ProposalLifecycle<NotebookPanel>(tracker, store);
 
+    this._announcer = document.createElement('div');
+    this._announcer.className = 'jp-webmcp-srOnly';
+    this._announcer.setAttribute('role', 'status');
+    this._announcer.setAttribute('aria-atomic', 'true');
+    document.body.appendChild(this._announcer);
+
     store.changed.connect(this._onChanged, this);
     tracker.currentChanged.connect(this._onChanged, this);
     this._onChanged();
@@ -99,6 +105,8 @@ export class ProposalMarkers implements IDisposable {
     this._tracker.currentChanged.disconnect(this._onChanged, this);
     this._watchCells(null);
     this._clearBanners();
+    this._announcer?.remove();
+    this._announcer = null;
   }
 
   private _onChanged = (): void => {
@@ -129,6 +137,12 @@ export class ProposalMarkers implements IDisposable {
 
     const pending = this._store.pending.filter(p => p.notebookPath === panel.context.path);
     const pendingByCell = new Map(pending.map(p => [p.cellId, p]));
+    const live = new Set(this._store.pending.map(p => p.id));
+    for (const id of this._announced) {
+      if (!live.has(id)) {
+        this._announced.delete(id);
+      }
+    }
 
     for (const [cellId, entry] of Array.from(this._banners.entries())) {
       if (pendingByCell.get(cellId)?.id !== entry.proposalId) {
@@ -157,6 +171,7 @@ export class ProposalMarkers implements IDisposable {
       this._paintBanner(banner, proposal);
       entry = { banner, proposalId: proposal.id };
       this._banners.set(proposal.cellId, entry);
+      this._announce(proposal);
     }
     placeBanner(widget.node, entry.banner);
 
@@ -184,6 +199,23 @@ export class ProposalMarkers implements IDisposable {
       cells.changed.connect(this._onChanged, this);
       this._watchedCells = cells;
     }
+  }
+
+  /**
+   * Tells screen readers about a proposal once. A live region has to exist
+   * before its text changes, so it lives on the body rather than the banner.
+   */
+  private _announce(proposal: IProposal): void {
+    if (this._announced.has(proposal.id) || !this._announcer) {
+      return;
+    }
+    this._announced.add(proposal.id);
+    // A fresh node each time: identical text in place would not be re-read.
+    const line = document.createElement('div');
+    line.textContent = `New proposed change from ${proposal.tool}, awaiting your review.`;
+    this._announcement?.remove();
+    this._announcement = line;
+    this._announcer.appendChild(line);
   }
 
   private _clearBanners(): void {
@@ -233,6 +265,7 @@ export class ProposalMarkers implements IDisposable {
     reasonInput.type = 'text';
     reasonInput.className = 'jp-webmcp-proposal-reason';
     reasonInput.placeholder = 'Reason for the agent (optional)';
+    reasonInput.setAttribute('aria-label', 'Reason for denying (optional)');
     // `maxLength` counts UTF-16 code units, each at least one UTF-8 byte, so
     // this is a loose upper bound; the byte-exact cap is applied on Deny.
     reasonInput.maxLength = MAX_DENY_REASON_BYTES;
@@ -255,6 +288,9 @@ export class ProposalMarkers implements IDisposable {
   }
 
   private _isDisposed = false;
+  private _announced = new Set<string>();
+  private _announcement: HTMLElement | null = null;
+  private _announcer: HTMLElement | null = null;
   private _banners = new Map<string, IBannerEntry>();
   private _awaitedWidgets = new WeakSet<object>();
   private _watchedCells: NotebookPanel['context']['model']['cells'] | null = null;

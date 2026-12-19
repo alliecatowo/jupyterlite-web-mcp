@@ -50,7 +50,17 @@ export class WebMCPStatus extends Widget {
     this._activity = activity ?? null;
     this._tracker = tracker ?? null;
     this.addClass('jp-webmcp-StatusItem');
+    this.node.setAttribute('role', 'button');
+    // A button's contents are presentational, so changes are announced from
+    // a separate live region.
+    this._announcer = document.createElement('div');
+    this._announcer.className = 'jp-webmcp-srOnly';
+    this._announcer.setAttribute('role', 'status');
+    document.body.appendChild(this._announcer);
+    this.node.tabIndex = 0;
     this.node.addEventListener('click', this._onClick);
+    this.node.addEventListener('keydown', this._onKeyDown);
+    this.node.addEventListener('keyup', this._onKeyUp);
     registry.changed.connect(this._render, this);
     if (this._activity) {
       this._activity.changed.connect(this._onActivityChanged, this);
@@ -63,6 +73,9 @@ export class WebMCPStatus extends Widget {
       return;
     }
     this.node.removeEventListener('click', this._onClick);
+    this.node.removeEventListener('keydown', this._onKeyDown);
+    this.node.removeEventListener('keyup', this._onKeyUp);
+    this._announcer.remove();
     if (this._liveTimer !== null) {
       clearTimeout(this._liveTimer);
       this._liveTimer = null;
@@ -117,7 +130,11 @@ export class WebMCPStatus extends Widget {
       describeInFlight(this._activity?.inFlight ?? [], this._resolveCellIndex) ??
       describeLiveState(latest, this._resolveCellIndex);
     const { text, title } = summarize(state, live);
-    this.node.textContent = text;
+    // Rewriting identical text would make screen readers announce it again.
+    if (this.node.textContent !== text) {
+      this.node.textContent = text;
+      this._announcer.textContent = text;
+    }
     this.title.caption = title;
     // `this.title` is a Lumino `Title`, not a DOM node: it drives tab labels
     // and captions elsewhere in the shell, but nothing renders it as a
@@ -125,6 +142,27 @@ export class WebMCPStatus extends Widget {
     // attribute too so hovering the item actually shows something.
     this.node.title = title;
   };
+
+  private _onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (event.key === 'Enter' && !event.repeat) {
+        this._openFromKeyboard();
+      }
+    }
+  };
+
+  private _onKeyUp = (event: KeyboardEvent): void => {
+    if (event.key === ' ') {
+      this._openFromKeyboard();
+    }
+  };
+
+  private _openFromKeyboard(): void {
+    this._onClick();
+    const node = this._popup?.node.querySelector<HTMLElement>('.jp-webmcp-StatusPopup');
+    node?.focus();
+  }
 
   private _onClick = (): void => {
     try {
@@ -146,6 +184,9 @@ export class WebMCPStatus extends Widget {
     const state = this._registry.state;
     const container = document.createElement('div');
     container.className = 'jp-webmcp-StatusPopup';
+    container.setAttribute('role', 'dialog');
+    container.setAttribute('aria-label', 'Notebook agent diagnostics');
+    container.tabIndex = -1;
 
     // Plain language first. What a reader wants to know is "can something
     // act on my notebook, and has it?" — not a schema dump. The tool names
@@ -235,6 +276,7 @@ export class WebMCPStatus extends Widget {
     return widget;
   }
 
+  private _announcer: HTMLElement;
   private _popup: Popup | null = null;
   private _liveTimer: ReturnType<typeof setTimeout> | null = null;
   private _registry: WebMCPRegistry;

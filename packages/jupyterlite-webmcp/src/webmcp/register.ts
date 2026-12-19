@@ -2,7 +2,7 @@ import { ISignal, Signal } from '@lumino/signaling';
 
 import { AGENT_PARTICIPANT, ActivityLog } from '../activity/model';
 import { deriveActivity } from '../activity/derive';
-import { normalizeError } from '../jupyter/errors';
+import { normalizeError, ToolError } from '../jupyter/errors';
 import { errorResult, okResult } from './results';
 import { IInvocationRecord, IToolDefinition, IWebMCPState } from './types';
 
@@ -104,12 +104,26 @@ export class WebMCPRegistry {
     options: { signal: AbortSignal }
   ): Promise<unknown> {
     const started = Date.now();
-    const requestInput = (input as Record<string, unknown>) ?? {};
+    const malformed =
+      input !== undefined &&
+      input !== null &&
+      (typeof input !== 'object' || Array.isArray(input));
+    const requestInput = malformed
+      ? {}
+      : ((input as Record<string, unknown>) ?? {});
     // Announce the call before running it, so the presence layer can say
     // "running cell 6" because a call really is in flight rather than
     // inferring it from how recently something finished.
-    const inFlightId = this._beginActivity(tool.name, requestInput);
+    const inFlightId = malformed
+      ? null
+      : this._beginActivity(tool.name, requestInput);
     try {
+      if (malformed) {
+        throw new ToolError(
+          'INVALID_ARGUMENT',
+          `Input for ${tool.name} must be a JSON object.`
+        );
+      }
       const payload = await tool.handler(requestInput, {
         signal: options?.signal
       });

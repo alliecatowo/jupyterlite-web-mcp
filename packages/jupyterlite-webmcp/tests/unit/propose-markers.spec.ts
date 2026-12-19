@@ -25,8 +25,9 @@ class FakeElement {
   onclick: (() => void) | null = null;
   children: FakeElement[] = [];
   parentElement: FakeElement | null = null;
-  setAttribute(): void {
-    // Attributes are not inspected by these tests.
+  attributes: Record<string, string> = {};
+  setAttribute(name: string, value: string): void {
+    this.attributes[name] = value;
   }
   appendChild(child: FakeElement): FakeElement {
     child.remove();
@@ -157,7 +158,8 @@ describe('ProposalMarkers', () => {
   beforeAll(() => {
     saved = (globalThis as any).document;
     (globalThis as any).document = {
-      createElement: (tag: string) => new FakeElement(tag)
+      createElement: (tag: string) => new FakeElement(tag),
+      body: new FakeElement('body')
     };
   });
   afterAll(() => {
@@ -240,6 +242,29 @@ describe('ProposalMarkers', () => {
       reason: 'Not until the tests pass.'
     });
     markers.dispose();
+  });
+
+  it('labels the reason input and announces a new proposal once', async () => {
+    const { store, view, markers } = await setup();
+    const body = (globalThis as any).document.body as FakeElement;
+    const announcer = body.children[body.children.length - 1];
+    expect(announcer.attributes.role).toBe('status');
+
+    store.propose({ notebookPath: 'nb.ipynb', cellId: 'c1' }, params());
+    await flush();
+    expect(announcer.children[0].textContent).toContain('awaiting your review');
+    const first = announcer.children[0];
+    store.propose({ notebookPath: 'nb.ipynb', cellId: 'c2' }, params());
+    await flush();
+    expect(announcer.children).toHaveLength(1);
+    expect(announcer.children[0]).not.toBe(first);
+    const input = bannerIn(view.widgetFor('c1'))!.querySelector(
+      '.jp-webmcp-proposal-reason'
+    )!;
+    expect(input.attributes['aria-label']).toBeTruthy();
+
+    markers.dispose();
+    expect(body.children).not.toContain(announcer);
   });
 
   it('removes every banner on dispose', async () => {
