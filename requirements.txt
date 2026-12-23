@@ -4,7 +4,7 @@
 # Core modules (mandatory)
 jupyterlite-core==0.8.5
 jupyterlab~=4.6.4
-notebook~=7.6.3
+notebook~=7.7.0
 
 # Python kernel (in-browser, via Pyodide)
 jupyterlite-pyodide-kernel==0.8.6
