@@ -71,6 +71,7 @@ no stack trace is ever included.
 | `WEBMCP_UNAVAILABLE` | Reserved for the case where WebMCP is not available; the extension only registers tools once it is, so it is not normally observed by a tool caller. |
 | `COMMENT_NOT_FOUND` | No review thread with the given `threadId` exists in the resolved notebook — or it does, but it is anchored to a cell the owner set to `"none"`; the two cases give the same message and details, and never the hidden cell's id. |
 | `COMMENT_ANCHOR_STALE` | A comment anchor could not be validated: the selected text is no longer present in the cell, the output index doesn't exist, or (for source-range creation via `anchor.text`) the given text was not found in the cell source. |
+| `COMMENT_DATA_UNSAFE` | A comment write (create, reply, resolve or reopen) was refused and the saved review data left unchanged: it could not be read, was saved in a newer schema version, or rewriting it would drop or change stored values (for example unknown fields). Data with a missing or older version that loses nothing is upgraded instead. Carries `notebookPath`. |
 | `CELL_ACCESS_DENIED` | The notebook owner restricted a `"read"` cell and the call needed write access (editing or deleting it, or creating, replying to, resolving or reopening a comment on it). `jupyter_run_cells` raises it only in its up-front check; a cell that becomes read-only mid-call is reported as a `no-op` result instead. Carries `cellId` and the effective `access` in its details. Never thrown for a `"none"` cell — that yields `CELL_NOT_FOUND` instead, so the restriction can't be probed for. |
 | `NOTEBOOK_ACCESS_DENIED` | The notebook owner restricted the whole notebook to `"read"` and the call needed write access (editing, deleting, inserting, or running cells, saving, kernel actions, or creating/replying/resolving/reopening comments). Carries `path` and the effective `access` in its details. Never thrown for a `"none"` notebook — that yields `NOTEBOOK_NOT_FOUND` instead, so the restriction can't be probed for. |
 | `PROPOSAL_ALREADY_PENDING` | Propose mode only: `jupyter_update_cell` was called for a cell that already has an unresolved proposal. Carries `cellId` and `existingProposalId`. See `docs/propose-mode.md`. |
@@ -874,7 +875,8 @@ message `{ id, author: { kind, name }, createdAt, body }`.
   `COMMENT_ANCHOR_STALE` if `anchor.text` isn't found in the cell's current
   source, if a `source-range` anchor's resulting selected text can't be
   validated against the live cell, or if an `output` anchor's `outputIndex`
-  doesn't exist on that cell (run it first). Agent-authored comments are
+  doesn't exist on that cell (run it first); `COMMENT_DATA_UNSAFE` if the
+  saved review data cannot be safely rewritten. Agent-authored comments are
   tagged with `AGENT_AUTHOR` (`{ kind: 'agent', name: 'Browser agent' }`) —
   no other vendor identity is invented.
 - **Concurrency:** anchors are validated against the live notebook at
@@ -895,7 +897,8 @@ message `{ id, author: { kind, name }, createdAt, body }`.
 - **Errors:** `COMMENT_NOT_FOUND` (unknown thread, or its anchor cell is
   `"none"`-access); `CELL_ACCESS_DENIED` if the anchor cell is
   `"read"`-access; `NOTEBOOK_ACCESS_DENIED` if the notebook is `"read"`;
-  `INVALID_ARGUMENT` if `message` is empty, blank or too large.
+  `INVALID_ARGUMENT` if `message` is empty, blank or too large;
+  `COMMENT_DATA_UNSAFE`.
 - **Concurrency:** appends to the thread's message list; does not touch its
   anchor or status.
 
@@ -912,7 +915,8 @@ message `{ id, author: { kind, name }, createdAt, body }`.
 - **Errors:** `COMMENT_NOT_FOUND` (unknown thread, or its anchor cell is
   `"none"`-access); `CELL_ACCESS_DENIED` if the anchor cell is
   `"read"`-access; `NOTEBOOK_ACCESS_DENIED` if the notebook is `"read"`;
-  `INVALID_ARGUMENT` if `resolutionMessage` is too large.
+  `INVALID_ARGUMENT` if `resolutionMessage` is too large;
+  `COMMENT_DATA_UNSAFE`.
 - **Concurrency:** sets `status: 'resolved'`; the full message history is
   preserved (nothing is deleted), and the thread can be reopened at any
   time.
@@ -927,7 +931,8 @@ message `{ id, author: { kind, name }, createdAt, body }`.
 - **Bounds:** none.
 - **Errors:** `COMMENT_NOT_FOUND` (unknown thread, or its anchor cell is
   `"none"`-access); `CELL_ACCESS_DENIED` if the anchor cell is
-  `"read"`-access; `NOTEBOOK_ACCESS_DENIED` if the notebook is `"read"`.
+  `"read"`-access; `NOTEBOOK_ACCESS_DENIED` if the notebook is `"read"`;
+  `COMMENT_DATA_UNSAFE`.
 - **Concurrency:** sets `status: 'open'`; no message is appended (unlike
   `jupyter_resolve_comment`'s optional `resolutionMessage`).
 

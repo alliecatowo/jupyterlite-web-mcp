@@ -252,3 +252,149 @@ describe('capThreadMessages', () => {
     expect(capped.omittedMessages).toBe(10 - capped.thread.messages.length);
   });
 });
+
+describe('ReviewStore: protect existing comments during writes', () => {
+  const anchor = { kind: 'cell', cellId: 'a' } as const;
+  const first = createThread(anchor, 'first', HUMAN_AUTHOR);
+  const second = createThread(anchor, 'second', HUMAN_AUTHOR);
+  const setup = () => {
+    const panel = makePanel([makeCell('a')], [first, second]);
+    const shared = panel.context.model.sharedModel;
+    const write = jest.spyOn(shared, 'setMetadata');
+    return { store: makeStore(), panel, shared, write };
+  };
+
+  const stored = (raw: unknown) => {
+    const context = setup();
+    Object.assign(context.shared.getMetadata(), {
+      [REVIEW_METADATA_KEY]: raw
+    });
+    return context;
+  };
+
+  it('never writes the empty display fallback after a failed read', () => {
+    const { store, panel, shared, write } = setup();
+    const read = jest.spyOn(shared, 'getMetadata').mockImplementation(() => {
+      throw new Error('private details');
+    });
+    expect(store.read(panel).threads).toEqual([]);
+    const err = errorOf(() =>
+      store.createThread(panel, anchor, 'new', HUMAN_AUTHOR)
+    );
+    expect(err.code).toBe('COMMENT_DATA_UNSAFE');
+    expect(err.message).not.toContain('private details');
+    expect(write).not.toHaveBeenCalled();
+    read.mockRestore();
+    expect(store.read(panel).threads).toEqual([first, second]);
+  });
+
+  it('retains the sibling thread across each kind of update', () => {
+    const { store, panel } = setup();
+    store.reply(panel, first.id, 'reply', HUMAN_AUTHOR);
+    store.setStatus(panel, first.id, 'resolved');
+    store.reanchor(panel, first.id, anchor);
+    expect(store.read(panel).threads).toContainEqual(second);
+  });
+
+  const message = first.messages[0];
+  it.each([
+    ['a dropped thread', { version: 1, threads: [first, {}] }],
+    ['a dropped message', { threads: [{ ...first, messages: [{}] }] }],
+    ['an unknown top-level key', { threads: [first], extra: 1 }],
+    ['an unknown thread key', { threads: [{ ...first, labels: ['x'] }] }],
+    ['an unknown status', { threads: [{ ...first, status: 'wontfix' }] }],
+    [
+      'an unknown anchor key',
+      { threads: [{ ...first, anchor: { ...anchor, extra: true } }] }
+    ],
+    [
+      'an unknown message key',
+      { threads: [{ ...first, messages: [{ ...message, edited: true }] }] }
+    ],
+    [
+      'an unknown author key',
+      {
+        threads: [
+          {
+            ...first,
+            messages: [
+              { ...message, author: { ...message.author, avatar: 'a' } }
+            ]
+          }
+        ]
+      }
+    ],
+    [
+      'an overlong body',
+      {
+        threads: [
+          { ...first, messages: [{ ...message, body: 'x'.repeat(9000) }] }
+        ]
+      }
+    ],
+    ['threads that are not a list', { version: 1, threads: {} }],
+    ['a non-object value', 'notes'],
+    ['a non-numeric version', { version: '2', threads: [first] }]
+  ])('refuses to rewrite %s', (_name, raw) => {
+    const { store, panel, write } = stored(raw);
+    const err = errorOf(() =>
+      store.createThread(panel, anchor, 'new', HUMAN_AUTHOR)
+    );
+    expect(err.code).toBe('COMMENT_DATA_UNSAFE');
+    expect(err.message).toContain('lose stored data');
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('refuses a newer schema version and says why', () => {
+    const { store, panel, write } = stored({ version: 2, threads: [first] });
+    const err = errorOf(() => store.reply(panel, first.id, 'x', HUMAN_AUTHOR));
+    expect(err.code).toBe('COMMENT_DATA_UNSAFE');
+    expect(err.message).toContain('newer format');
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  const partial = {
+    id: 'partial',
+    anchor,
+    messages: [{ id: 'm', body: 'old' }]
+  };
+  it.each([
+    ['no version', { threads: [partial] }],
+    ['an older version', { version: 0, threads: [partial] }]
+  ])('upgrades data with %s on write', (_name, raw) => {
+    const { store, panel, shared } = stored(raw);
+    store.reply(panel, 'partial', 'new', HUMAN_AUTHOR);
+    expect(shared.getMetadata()[REVIEW_METADATA_KEY]).toMatchObject({
+      version: 1,
+      threads: [{ id: 'partial', messages: [{ body: 'old' }, { body: 'new' }] }]
+    });
+  });
+
+  it.each([null, {}])('creates the first thread over %p data', raw => {
+    const { store, panel } = stored(raw);
+    store.createThread(panel, anchor, 'new', HUMAN_AUTHOR);
+    expect(store.read(panel).threads).toHaveLength(1);
+  });
+
+  it.each([null, undefined])(
+    'creates the first thread when getMetadata() returns %p',
+    value => {
+      const { store, panel, shared, write } = setup();
+      jest.spyOn(shared, 'getMetadata').mockReturnValue(value as never);
+      store.createThread(panel, anchor, 'new', HUMAN_AUTHOR);
+      expect(write).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('reports an unknown thread as not found even if data is unsafe', () => {
+    const { store, panel, write } = stored({ version: 2, threads: [first] });
+    for (const attempt of [
+      () => store.reply(panel, 'nope', 'x', AGENT_AUTHOR),
+      () => store.setStatus(panel, 'nope', 'resolved'),
+      () => store.reanchor(panel, 'nope', anchor)
+    ]) {
+      expect(errorOf(attempt).code).toBe('COMMENT_NOT_FOUND');
+    }
+    expect(write).not.toHaveBeenCalled();
+  });
+});

@@ -336,6 +336,7 @@ const FAILURE_REASON: Record<string, string> = {
   WEBMCP_UNAVAILABLE: 'the browser does not support this',
   COMMENT_NOT_FOUND: 'that comment no longer exists',
   COMMENT_ANCHOR_STALE: 'that comment no longer matches the notebook',
+  COMMENT_DATA_UNSAFE: 'the saved comments could not be safely rewritten',
   CELL_ACCESS_DENIED: 'the notebook owner restricted that cell',
   NOTEBOOK_ACCESS_DENIED: 'the notebook owner restricted that notebook',
   INTERNAL_ERROR: 'something went wrong'
