@@ -435,6 +435,13 @@ export async function insertCell(
       { position }
     );
   }
+  if (
+    params.source !== undefined &&
+    params.source !== null &&
+    typeof params.source !== 'string'
+  ) {
+    throw toolError('INVALID_ARGUMENT', 'source must be a string.');
+  }
   checkSourceSize(params.source ?? '');
 
   let insertIndex = model.cells.length;
@@ -502,6 +509,15 @@ export function resolveWritableCell(
   cellId: string,
   expectedSourceHash: string
 ): { index: number; cell: ReturnType<INotebookModel['cells']['get']>; currentSource: string } {
+  if (typeof expectedSourceHash !== 'string') {
+    if (expectedSourceHash === undefined || expectedSourceHash === null) {
+      throw toolError(
+        'INVALID_ARGUMENT',
+        'expectedSourceHash is required so a concurrent human edit cannot be overwritten.'
+      );
+    }
+    throw toolError('INVALID_ARGUMENT', 'expectedSourceHash must be a string.');
+  }
   if (!expectedSourceHash) {
     throw toolError(
       'INVALID_ARGUMENT',
@@ -581,6 +597,13 @@ export async function deleteCell(
   deletedCellId: string;
   activeCellId: string | null;
 }> {
+  if (
+    params.expectedSourceHash !== undefined &&
+    params.expectedSourceHash !== null &&
+    typeof params.expectedSourceHash !== 'string'
+  ) {
+    throw toolError('INVALID_ARGUMENT', 'expectedSourceHash must be a string.');
+  }
   if (!params.expectedSourceHash) {
     throw toolError(
       'INVALID_ARGUMENT',
