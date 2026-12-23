@@ -51,10 +51,14 @@ cells through the WebMCP tools).
 
 ## JupyterLite
 
-JupyterLite deployments are built from a `requirements.txt` (or equivalent
-lockfile) listing the Python packages to bundle into the static site's
-in-browser environment. Add `jupyterlite-webmcp` (unpinned or version-pinned,
-same as any other requirement):
+Use Python 3.11+ on the build machine for this repository's JupyterLite 0.9
+demo with JupyterLab 4.7 and Notebook 7.7. The browser runs a separate
+Pyodide environment. Installing a library on the build machine does not
+automatically make it available to notebook cells.
+
+Add `jupyterlite-webmcp` to your site's build requirements in
+`requirements.txt` (or an equivalent lockfile), unpinned or version-pinned,
+same as any other requirement.
 
 ```text
 jupyterlite-webmcp
@@ -62,7 +66,7 @@ jupyterlite-webmcp
 -e ./packages/jupyterlite-webmcp
 ```
 
-then rebuild the site:
+Rebuild the site with the updated requirements installed.
 
 ```bash
 jupyter lite build --contents content --output-dir dist

@@ -106,14 +106,27 @@ export async function openNotebook(page: Page, path: string): Promise<any> {
     }
     await page.waitForTimeout(250);
   }
-  await activeNotebook(page).waitFor({ state: 'visible', timeout: 60_000 });
+  // Lab 4.7 can keep a background notebook mounted without lm-mod-hidden.
+  // Check the DOM of the current widget too, found by its id: tab labels are
+  // not unique across folders and need not equal the filename.
+  const widgetId = await page.waitForFunction(
+    expected => {
+      const widget = (window as any).jupyterapp.shell.currentWidget;
+      return widget?.context?.path === expected ? widget.id : null;
+    },
+    path,
+    { timeout: 60_000 }
+  );
+  await page
+    .locator(`[id="${await widgetId.jsonValue()}"] .jp-Notebook`)
+    .waitFor({ state: 'visible', timeout: 60_000 });
   return result;
 }
 
 /** The notebook widget the user is actually looking at. */
 export function activeNotebook(page: Page) {
   return page
-    .locator('.jp-NotebookPanel:not(.lm-mod-hidden) .jp-Notebook')
+    .locator('.jp-NotebookPanel:not(.lm-mod-hidden) .jp-Notebook:visible')
     .first();
 }
 

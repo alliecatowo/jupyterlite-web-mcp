@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { openLab } from './utils';
+import { activeNotebook, openLab } from './utils';
 
 test.describe('without the WebMCP shim', () => {
   test('the app loads and works normally with no WebMCP present', async ({ page }) => {
+    // Allows for a slow Pyodide boot (240s) plus the reload afterwards.
+    test.setTimeout(720_000);
     const pageErrors: Error[] = [];
     page.on('pageerror', err => pageErrors.push(err));
 
-    await openLab(page, { webmcp: false });
+    await openLab(page, { webmcp: false, path: 'scratch.ipynb' });
 
     const hasModelContext = await page.evaluate(() => typeof (window as any).document.modelContext);
     expect(hasModelContext).toBe('undefined');
@@ -20,10 +22,13 @@ test.describe('without the WebMCP shim', () => {
     expect(hasReviewCommand).toBe(true);
 
     // Open scratch.ipynb and interact through the real UI.
-    await page.evaluate(() => (window as any).jupyterapp.commands.execute('docmanager:open', { path: 'scratch.ipynb' }));
-    await page.waitForSelector('.jp-Notebook', { state: 'visible' });
+    await page.waitForFunction(
+      () => (window as any).jupyterapp.shell.currentWidget?.context?.path === 'scratch.ipynb',
+      null,
+      { timeout: 120_000 }
+    );
 
-    const cellContent = page.locator('.jp-Notebook .jp-Cell .cm-content').first();
+    const cellContent = activeNotebook(page).locator('.jp-Cell .cm-content').first();
     await cellContent.click();
     await page.keyboard.type('print(1 + 1)');
 
@@ -33,16 +38,35 @@ test.describe('without the WebMCP shim', () => {
     });
     expect(sourceAfterTyping).toContain('print(1 + 1)');
 
-    // Try to actually run it; Pyodide startup can be slow/flaky, so fall back
-    // to just asserting the cell is editable and its source changed.
-    try {
-      await page.keyboard.press('Shift+Enter');
-      await expect(page.locator('.jp-OutputArea-output').first()).toContainText('2', {
-        timeout: 240_000
-      });
-    } catch (error) {
-      expect(sourceAfterTyping).toContain('print(1 + 1)');
-    }
+    // Require a real kernel result. Editable source alone cannot demonstrate
+    // that the Python worker started or that output survived a site reload.
+    await page.keyboard.press('Shift+Enter');
+    const output = page.locator('.jp-Notebook:visible .jp-OutputArea-output').first();
+    await expect(output).toHaveText('2', { timeout: 240_000 });
+
+    const snapshot = () => page.evaluate(async () => {
+      const panel = (window as any).jupyterapp.shell.currentWidget;
+      await panel.context.ready;
+      const cell = panel.context.model.toJSON().cells[0];
+      return { id: cell.id, source: cell.source, count: cell.execution_count, outputs: cell.outputs };
+    });
+    const before = await snapshot();
+    expect(before.count).toBeGreaterThan(0);
+    expect(before.outputs).toHaveLength(1);
+    await page.evaluate(() => (window as any).jupyterapp.commands.execute('docmanager:save'));
+    await page.waitForFunction(
+      () => (window as any).jupyterapp.shell.currentWidget.context.model.dirty === false
+    );
+    await page.reload();
+    await page.waitForFunction(() => !!(window as any).jupyterapp, null, { timeout: 120_000 });
+    await page.evaluate(() => (window as any).jupyterapp.restored);
+    await page.waitForFunction(
+      () => (window as any).jupyterapp.shell.currentWidget?.context?.path === 'scratch.ipynb',
+      null,
+      { timeout: 120_000 }
+    );
+    await expect(output).toHaveText('2', { timeout: 120_000 });
+    expect(await snapshot()).toEqual(before);
 
     expect(pageErrors, `uncaught page errors after run: ${pageErrors.map(e => e.message).join(', ')}`).toEqual([]);
   });

@@ -17,7 +17,7 @@ if [ -z "${PYTHON:-}" ]; then
   if [ ! -x .venv/bin/python ]; then
     echo "==> creating .venv"
     if command -v uv >/dev/null 2>&1; then
-      uv venv .venv
+      uv venv --python '>=3.11' .venv
     else
       python3 -m venv .venv
     fi
@@ -25,6 +25,14 @@ if [ -z "${PYTHON:-}" ]; then
   PYTHON="$root/.venv/bin/python"
 fi
 python="$PYTHON"
+
+# The JupyterLite 0.9 pins in requirements.txt need Python 3.11+. Say so here
+# instead of letting the resolver fail on a package it cannot find.
+if ! "$python" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+  echo "ERROR: Python 3.11+ is required, but $python is $("$python" --version 2>&1)" >&2
+  echo "Set PYTHON to a newer interpreter, or delete .venv and rebuild." >&2
+  exit 1
+fi
 
 # A host-provided PYTHONPATH (Vercel installs requirements.txt into its own
 # directory) must not leak into our venv's view of what is installed.
